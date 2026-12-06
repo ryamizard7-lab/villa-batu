@@ -3,19 +3,21 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { VillaForm } from "./villa-form";
 import { PhotoManager } from "./photo-manager";
+import { NearbyManager } from "./nearby-manager";
 
 export const metadata = { title: "Edit villa" };
 
 export default async function EditVillaPage({ params }: PageProps<"/owner/villa/[id]">) {
   const { id } = await params;
   const { supabase, profile } = await requireUser(`/owner/villa/${id}`);
-  const [{ data: villa }, { data: contact }, { data: facilities }, { data: chosen }, { data: photos }, { data: pending }] = await Promise.all([
+  const [{ data: villa }, { data: contact }, { data: facilities }, { data: chosen }, { data: photos }, { data: pending }, { data: nearby }] = await Promise.all([
     supabase.from("villas").select("*").eq("id", id).maybeSingle(),
     supabase.from("villa_contacts").select("wa_number").eq("villa_id", id).maybeSingle(),
     supabase.from("facilities").select("id, name").order("sort_order"),
     supabase.from("villa_facilities").select("facility_id").eq("villa_id", id),
     supabase.from("villa_photos").select("id, storage_path, is_cover, sort_order").eq("villa_id", id).order("is_cover", { ascending: false }).order("sort_order"),
     supabase.from("villa_pending_changes").select("changes, created_at").eq("villa_id", id).eq("status", "pending"),
+    supabase.from("villa_nearby_places").select("id, category, name, distance_m, source").eq("villa_id", id).order("distance_m"),
   ]);
   if (!villa) notFound();
 
@@ -46,6 +48,7 @@ export default async function EditVillaPage({ params }: PageProps<"/owner/villa/
         facilities={facilities ?? []}
         chosen={(chosen ?? []).map((c) => c.facility_id)}
       />
+      <NearbyManager villaId={id} places={nearby ?? []} hasCoords={villa.latitude != null && villa.longitude != null} />
     </div>
   );
 }

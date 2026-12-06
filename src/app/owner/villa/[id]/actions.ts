@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { fetchNearbyFromOSM } from "@/lib/nearby";
 
 export type SaveState = { ok?: string; error?: string } | undefined;
 
@@ -120,4 +121,55 @@ export async function setCover(villaId: string, photoId: string) {
   }
   revalidatePath(`/owner/villa/${villaId}`);
   return profile.role === "admin" ? "Foto sampul diganti." : "Ganti foto sampul menunggu persetujuan admin.";
+}
+
+// ------------------------------------------------- Tempat terdekat (lokasi)
+
+const NEARBY_CATS = ["harian", "makan", "ibadah", "kesehatan", "transportasi", "wisata"];
+
+/** Ambil ulang tempat terdekat dari OpenStreetMap; entri manual tidak tersentuh. */
+export async function refreshNearby(villaId: string): Promise<string> {
+  const { supabase } = await requireUser();
+  const { data: v } = await supabase.from("villas").select("latitude, longitude").eq("id", villaId).maybeSingle();
+  if (!v) return "Villa tidak ditemukan.";
+  if (v.latitude == null || v.longitude == null) return "Isi titik lokasi (latitude & longitude) dulu.";
+  let places;
+  try {
+    places = await fetchNearbyFromOSM(v.latitude, v.longitude);
+  } catch {
+    return "Server peta sedang sibuk. Coba lagi beberapa menit lagi.";
+  }
+  const del = await supabase.from("villa_nearby_places").delete().eq("villa_id", villaId).eq("source", "osm");
+  if (del.error) return "Gagal menyimpan.";
+  if (places.length) {
+    const ins = await supabase.from("villa_nearby_places").insert(places.map((p) => ({ ...p, villa_id: villaId, source: "osm" })));
+    if (ins.error) return "Gagal menyimpan.";
+  }
+  revalidatePath(`/owner/villa/${villaId}`);
+  revalidatePath("/villa/[slug]", "page");
+  return `${places.length} tempat ditemukan dari peta.`;
+}
+
+export async function addNearby(villaId: string, form: FormData): Promise<string> {
+  const { supabase } = await requireUser();
+  const category = String(form.get("category"));
+  const name = String(form.get("name") ?? "").trim().slice(0, 120);
+  const dist = Number(String(form.get("distance") ?? "").replace(",", "."));
+  const unit = String(form.get("unit"));
+  const meters = Math.round(unit === "km" ? dist * 1000 : dist);
+  if (!NEARBY_CATS.includes(category) || !name || !Number.isFinite(meters) || meters < 0 || meters > 50000)
+    return "Isi kategori, nama, dan jarak dengan benar.";
+  const { error } = await supabase.from("villa_nearby_places").insert({ villa_id: villaId, category, name, distance_m: meters, source: "manual" });
+  if (error) return "Gagal menambah.";
+  revalidatePath(`/owner/villa/${villaId}`);
+  revalidatePath("/villa/[slug]", "page");
+  return "Tempat ditambahkan.";
+}
+
+export async function deleteNearby(villaId: string, id: string): Promise<string> {
+  const { supabase } = await requireUser();
+  await supabase.from("villa_nearby_places").delete().eq("id", id).eq("villa_id", villaId);
+  revalidatePath(`/owner/villa/${villaId}`);
+  revalidatePath("/villa/[slug]", "page");
+  return "Tempat dihapus.";
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { publicClient } from "./supabase/public";
 import type { BookedSlot, Facility, PublicVilla, SpecialPrice, VillaPhoto } from "./types";
 import { addDays, daysAgo, todayWIB } from "./format";
+export type NearbyRow = { id: string; category: string; name: string; distance_m: number };
 
 export type VillaFilters = {
   area?: string;
@@ -113,13 +114,14 @@ export async function getVillaBySlug(slug: string) {
   if (!villa) return null;
 
   const today = todayWIB();
-  const [photos, facilities, specials, booked] = await Promise.all([
+  const [photos, facilities, specials, booked, nearby] = await Promise.all([
     sb.from("villa_photos").select("id, storage_path, alt_text, is_cover").eq("villa_id", villa.id)
       .order("is_cover", { ascending: false }).order("sort_order"),
     sb.from("villa_facilities").select("facilities(id, slug, name, icon, sort_order)").eq("villa_id", villa.id),
     sb.from("special_prices").select("start_date, end_date, price_nightly, price_hourly, label")
       .eq("villa_id", villa.id).gte("end_date", today),
     sb.rpc("public_availability", { p_from: today, p_to: addDays(today, 190) }).eq("villa_id", villa.id),
+    sb.from("villa_nearby_places").select("id, category, name, distance_m").eq("villa_id", villa.id).order("distance_m"),
   ]);
 
   return {
@@ -130,6 +132,7 @@ export async function getVillaBySlug(slug: string) {
       .filter(Boolean)
       .sort((a, b) => a.sort_order - b.sort_order),
     specials: (specials.data ?? []) as SpecialPrice[],
+    nearby: (nearby.data ?? []) as NearbyRow[],
     booked: ((booked.data ?? []) as BookedSlot[]).map(({ date, start_time, end_time }) => ({ date, start_time, end_time })),
   };
 }

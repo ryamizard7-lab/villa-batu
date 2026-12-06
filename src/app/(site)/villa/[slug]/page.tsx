@@ -1,14 +1,24 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { BadgeCheck, BedDouble, Bath, CalendarClock, FileCheck2, Flag, Info, ShieldCheck, Star, Users } from "lucide-react";
+import { BadgeCheck, BedDouble, Bath, CalendarClock, FileCheck2, Flag, Info, MapPin, MessageSquareText, ShieldCheck, Star, Users } from "lucide-react";
 import { Gallery } from "@/components/gallery";
 import { BookingPanel } from "@/components/booking-panel";
 import { FacilityIcon } from "@/components/facility-icon";
 import { TrackOnMount } from "@/components/track-on-mount";
+import { SectionTabs } from "@/components/section-tabs";
+import { NearbyPlaces } from "@/components/nearby-places";
 import { getVillaBySlug } from "@/lib/villas";
 import { areaLabel, daysAgo, photoUrl, rupiah, startingPrice } from "@/lib/format";
 import { siteConfig } from "@/config/site";
+
+const TABS = [
+  { id: "info", label: "Info umum" },
+  { id: "fasilitas", label: "Fasilitas" },
+  { id: "lokasi", label: "Lokasi" },
+  { id: "kebijakan", label: "Kebijakan" },
+  { id: "review", label: "Review" },
+];
 
 export const revalidate = 30; // perubahan kalender tampil ≤ 1 menit (FR-07)
 
@@ -32,7 +42,7 @@ export default async function VillaDetailPage({ params, searchParams }: PageProp
   const sp = await searchParams;
   const data = await getVillaBySlug(slug);
   if (!data) notFound();
-  const { villa, photos, facilities, specials, booked } = data;
+  const { villa, photos, facilities, specials, booked, nearby } = data;
 
   const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
   const calAge = daysAgo(villa.calendar_confirmed_at);
@@ -80,67 +90,67 @@ export default async function VillaDetailPage({ params, searchParams }: PageProp
 
       <Gallery photos={photos} name={villa.name} />
 
-      <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_400px]">
+      <SectionTabs tabs={TABS} />
+
+      <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_400px]">
         <div className="min-w-0 space-y-8">
-          <section className="border-b border-line pb-6">
+          <section id="info" className="scroll-mt-36 space-y-6 border-b border-line pb-8">
             <p className="flex flex-wrap gap-x-5 gap-y-2 text-ink">
               <span className="flex items-center gap-1.5"><Users className="h-5 w-5 text-brand-600" /> Maks. {villa.capacity} orang</span>
               <span className="flex items-center gap-1.5"><BedDouble className="h-5 w-5 text-brand-600" /> {villa.bedrooms} kamar</span>
               <span className="flex items-center gap-1.5"><Bath className="h-5 w-5 text-brand-600" /> {villa.bathrooms} kamar mandi</span>
             </p>
-          </section>
-
-          <section className="space-y-3 border-b border-line pb-6">
-            {villa.owner_verified && (
-              <div className="flex gap-3">
-                <BadgeCheck className="h-6 w-6 shrink-0 text-brand-600" />
-                <div>
-                  <p className="font-bold">Owner Terverifikasi</p>
-                  <p className="text-sm text-muted">Identitas, bukti kepemilikan, dan lokasi sudah dicek tim {siteConfig.name}.</p>
+            <div className="space-y-3">
+              {villa.owner_verified && (
+                <div className="flex gap-3">
+                  <BadgeCheck className="h-6 w-6 shrink-0 text-brand-600" />
+                  <div>
+                    <p className="font-bold">Owner Terverifikasi</p>
+                    <p className="text-sm text-muted">Identitas, bukti kepemilikan, dan lokasi sudah dicek tim {siteConfig.name}.</p>
+                  </div>
                 </div>
-              </div>
-            )}
-            {villa.relation === "manager" && (
-              <div className="flex gap-3">
-                <Info className="h-6 w-6 shrink-0 text-brand-600" />
-                <div>
-                  <p className="font-bold">Dikelola pengelola</p>
-                  <p className="text-sm text-muted">Villa ini dipasarkan oleh pengelola resmi dengan surat kuasa dari pemilik.</p>
+              )}
+              {villa.relation === "manager" && (
+                <div className="flex gap-3">
+                  <Info className="h-6 w-6 shrink-0 text-brand-600" />
+                  <div>
+                    <p className="font-bold">Dikelola pengelola</p>
+                    <p className="text-sm text-muted">Villa ini dipasarkan oleh pengelola resmi dengan surat kuasa dari pemilik.</p>
+                  </div>
                 </div>
-              </div>
-            )}
-            {villa.has_nib && (
-              <div className="flex gap-3">
-                <FileCheck2 className="h-6 w-6 shrink-0 text-brand-600" />
-                <div>
-                  <p className="font-bold">Berizin (NIB)</p>
-                  <p className="text-sm text-muted">Nomor Induk Berusaha sudah dicocokkan admin.</p>
+              )}
+              {villa.has_nib && (
+                <div className="flex gap-3">
+                  <FileCheck2 className="h-6 w-6 shrink-0 text-brand-600" />
+                  <div>
+                    <p className="font-bold">Berizin (NIB)</p>
+                    <p className="text-sm text-muted">Nomor Induk Berusaha sudah dicocokkan admin.</p>
+                  </div>
                 </div>
-              </div>
-            )}
-            <div className="flex gap-3">
-              <CalendarClock className="h-6 w-6 shrink-0 text-brand-600" />
-              <div>
-                <p className="font-bold">
-                  {calAge == null ? "Kalender belum dikonfirmasi" : calAge === 0 ? "Kalender diperbarui hari ini" : `Kalender diperbarui ${calAge} hari lalu`}
-                </p>
-                {calAge != null && calAge > 14 && (
-                  <p className="text-sm text-accent-700">Kalender mungkin belum diperbarui. Pastikan lagi ke owner.</p>
-                )}
+              )}
+              <div className="flex gap-3">
+                <CalendarClock className="h-6 w-6 shrink-0 text-brand-600" />
+                <div>
+                  <p className="font-bold">
+                    {calAge == null ? "Kalender belum dikonfirmasi" : calAge === 0 ? "Kalender diperbarui hari ini" : `Kalender diperbarui ${calAge} hari lalu`}
+                  </p>
+                  {calAge != null && calAge > 14 && (
+                    <p className="text-sm text-accent-700">Kalender mungkin belum diperbarui. Pastikan lagi ke owner.</p>
+                  )}
+                </div>
               </div>
             </div>
+            {villa.description && (
+              <div>
+                <h2 className="mb-2 text-xl font-bold">Tentang villa</h2>
+                <p className="whitespace-pre-line leading-relaxed text-ink/90">{villa.description}</p>
+              </div>
+            )}
           </section>
 
-          {villa.description && (
-            <section className="border-b border-line pb-6">
-              <h2 className="mb-2 text-xl font-bold">Tentang villa</h2>
-              <p className="whitespace-pre-line leading-relaxed text-ink/90">{villa.description}</p>
-            </section>
-          )}
-
-          {facilities.length > 0 && (
-            <section className="border-b border-line pb-6">
-              <h2 className="mb-4 text-xl font-bold">Fasilitas</h2>
+          <section id="fasilitas" className="scroll-mt-36 border-b border-line pb-8">
+            <h2 className="mb-4 text-xl font-bold">Fasilitas</h2>
+            {facilities.length > 0 ? (
               <ul className="grid gap-3 sm:grid-cols-2">
                 {facilities.map((f) => (
                   <li key={f.id} className="flex items-center gap-3">
@@ -148,27 +158,21 @@ export default async function VillaDetailPage({ params, searchParams }: PageProp
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
+            ) : (
+              <p className="text-muted">Owner belum mengisi fasilitas. Tanyakan langsung lewat WhatsApp.</p>
+            )}
+          </section>
 
-          {villa.rules && (
-            <section className="border-b border-line pb-6">
-              <h2 className="mb-2 text-xl font-bold">Aturan villa</h2>
-              <ul className="list-inside list-disc space-y-1 text-ink/90">
-                {villa.rules.split("\n").filter(Boolean).map((r) => (
-                  <li key={r}>{r}</li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {villa.latitude && villa.longitude && (
-            <section className="border-b border-line pb-6">
-              <h2 className="mb-3 text-xl font-bold">Lokasi</h2>
-              <p className="mb-3 text-muted">
+          <section id="lokasi" className="scroll-mt-36 space-y-5 border-b border-line pb-8">
+            <div>
+              <h2 className="mb-1 text-xl font-bold">Lokasi & sekitar villa</h2>
+              <p className="flex items-start gap-1.5 text-muted">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
                 {villa.village ? `${villa.village}, ` : ""}
                 {areaLabel(villa.area)}, Kota Batu. Alamat lengkap diberikan owner saat konfirmasi.
               </p>
+            </div>
+            {villa.latitude && villa.longitude && (
               <iframe
                 title={`Peta lokasi ${villa.name}`}
                 className="h-72 w-full rounded-card border border-line"
@@ -176,30 +180,57 @@ export default async function VillaDetailPage({ params, searchParams }: PageProp
                 referrerPolicy="no-referrer-when-downgrade"
                 src={`https://maps.google.com/maps?q=${villa.latitude},${villa.longitude}&z=14&output=embed`}
               />
-            </section>
-          )}
+            )}
+            <NearbyPlaces places={nearby} />
+          </section>
 
-          <section className="rounded-card bg-brand-50 p-5">
-            <h2 className="mb-2 flex items-center gap-2 font-bold text-brand-900">
-              <ShieldCheck className="h-5 w-5" /> Tips aman bertransaksi
-            </h2>
-            <ul className="list-inside list-disc space-y-1 text-sm text-brand-900">
-              {villa.verified_bank_name && (
-                <li>
-                  Transfer hanya ke rekening atas nama <b>{villa.verified_bank_name}</b>.
-                </li>
-              )}
-              <li>Minta foto atau video terbaru villa sebelum membayar DP.</li>
-              <li>Simpan bukti chat dan bukti transfer.</li>
-              <li>{siteConfig.name} tidak pernah meminta pembayaran ke rekening kami untuk sewa villa.</li>
-            </ul>
-            <Link href={`/bantuan?villa=${villa.slug}#laporkan`} className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-800 underline">
-              <Flag className="h-4 w-4" /> Laporkan listing ini
-            </Link>
+          <section id="kebijakan" className="scroll-mt-36 space-y-6 border-b border-line pb-8">
+            <h2 className="text-xl font-bold">Kebijakan</h2>
+            {villa.rules ? (
+              <div>
+                <h3 className="mb-2 font-bold">Aturan villa</h3>
+                <ul className="list-inside list-disc space-y-1 text-ink/90">
+                  {villa.rules.split("\n").filter(Boolean).map((r) => (
+                    <li key={r}>{r}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-muted">Owner belum menulis aturan villa. Tanyakan jam check-in, DP, dan pembatalan lewat WhatsApp.</p>
+            )}
+            <div className="rounded-card bg-brand-50 p-5">
+              <h3 className="mb-2 flex items-center gap-2 font-bold text-brand-900">
+                <ShieldCheck className="h-5 w-5" /> Tips aman bertransaksi
+              </h3>
+              <ul className="list-inside list-disc space-y-1 text-sm text-brand-900">
+                {villa.verified_bank_name && (
+                  <li>
+                    Transfer hanya ke rekening atas nama <b>{villa.verified_bank_name}</b>.
+                  </li>
+                )}
+                <li>Minta foto atau video terbaru villa sebelum membayar DP.</li>
+                <li>Simpan bukti chat dan bukti transfer.</li>
+                <li>{siteConfig.name} tidak pernah meminta pembayaran ke rekening kami untuk sewa villa.</li>
+              </ul>
+              <Link href={`/bantuan?villa=${villa.slug}#laporkan`} className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-800 underline">
+                <Flag className="h-4 w-4" /> Laporkan listing ini
+              </Link>
+            </div>
+          </section>
+
+          <section id="review" className="scroll-mt-36">
+            <h2 className="mb-3 text-xl font-bold">Review</h2>
+            <div className="flex flex-col items-center rounded-card border border-dashed border-line px-6 py-10 text-center">
+              <MessageSquareText className="mb-3 h-10 w-10 text-brand-600" />
+              <p className="text-lg font-bold">Segera hadir</p>
+              <p className="mt-1 max-w-sm text-sm text-muted">
+                Ulasan dari tamu yang sudah menginap akan tampil di sini. Fitur ini sedang kami siapkan.
+              </p>
+            </div>
           </section>
         </div>
 
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+        <aside className="lg:sticky lg:top-36 lg:self-start">
           <BookingPanel
             villa={villa}
             booked={booked}
