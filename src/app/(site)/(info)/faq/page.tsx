@@ -1,0 +1,40 @@
+import type { Metadata } from "next";
+import { ProsePage } from "@/components/prose-page";
+import { siteConfig } from "@/config/site";
+
+export const metadata: Metadata = { title: "FAQ" };
+
+const faqs = [
+  ["Apakah saya perlu membuat akun untuk booking?", "Tidak. Pilih villa, isi form singkat, lalu WhatsApp owner terbuka dengan pesan yang sudah terisi."],
+  [`Apakah ${siteConfig.name} mengambil komisi?`, "Tidak. Harga yang tampil adalah harga dari owner. Owner membayar langganan bulanan untuk tampil."],
+  ["Bagaimana cara membayar villa?", `Pembayaran langsung ke owner di luar ${siteConfig.name}. Transfer hanya ke rekening atas nama yang tertera di halaman villa.`],
+  ["Apa arti badge Owner Terverifikasi?", "Tim kami sudah mengecek identitas owner, bukti kepemilikan atau hak kelola, dan kecocokan lokasi villa."],
+  ["Kenapa tanggal tertentu tidak bisa dipilih?", "Tanggal itu sudah terisi menurut kalender owner. Coba tanggal lain atau villa lain."],
+  ["Harga di halaman villa sudah final?", "Itu perkiraan dari harga dasar dan harga khusus. Harga final dikonfirmasi owner lewat WhatsApp."],
+  ["Bagaimana bila ada masalah dengan owner?", "Kirim laporan lewat halaman Bantuan. Admin merespons maksimal 1 × 24 jam."],
+];
+
+export default function FaqPage() {
+  return (
+    <ProsePage title="Pertanyaan yang sering diajukan" draft>
+      <div className="divide-y divide-line rounded-card border border-line">
+        {faqs.map(([q, a]) => (
+          <details key={q} className="group p-5">
+            <summary className="cursor-pointer list-none font-semibold marker:hidden">{q}</summary>
+            <p className="mt-2 text-muted">{a}</p>
+          </details>
+        ))}
+      </div>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            mainEntity: faqs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+          }),
+        }}
+      />
+    </ProsePage>
+  );
+}
