@@ -1,0 +1,51 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { VillaForm } from "./villa-form";
+import { PhotoManager } from "./photo-manager";
+
+export const metadata = { title: "Edit villa" };
+
+export default async function EditVillaPage({ params }: PageProps<"/owner/villa/[id]">) {
+  const { id } = await params;
+  const { supabase, profile } = await requireUser(`/owner/villa/${id}`);
+  const [{ data: villa }, { data: contact }, { data: facilities }, { data: chosen }, { data: photos }, { data: pending }] = await Promise.all([
+    supabase.from("villas").select("*").eq("id", id).maybeSingle(),
+    supabase.from("villa_contacts").select("wa_number").eq("villa_id", id).maybeSingle(),
+    supabase.from("facilities").select("id, name").order("sort_order"),
+    supabase.from("villa_facilities").select("facility_id").eq("villa_id", id),
+    supabase.from("villa_photos").select("id, storage_path, is_cover, sort_order").eq("villa_id", id).order("is_cover", { ascending: false }).order("sort_order"),
+    supabase.from("villa_pending_changes").select("changes, created_at").eq("villa_id", id).eq("status", "pending"),
+  ]);
+  if (!villa) notFound();
+
+  const { data: limit } = await supabase
+    .from("subscriptions")
+    .select("packages(max_photos)")
+    .eq("user_id", villa.owner_id)
+    .maybeSingle();
+  const maxPhotos = (limit?.packages as unknown as { max_photos: number } | null)?.max_photos ?? 10;
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div>
+        <Link href={profile.role === "admin" ? "/admin" : "/owner"} className="text-sm text-brand-700 underline">← Kembali</Link>
+        <h1 className="mt-1 text-2xl font-extrabold">Edit · {villa.name}</h1>
+        {profile.role === "admin" && <p className="text-sm text-accent-700">Kamu mengubah villa ini sebagai admin (atas nama owner).</p>}
+      </div>
+      {(pending ?? []).length > 0 && (
+        <div className="rounded-card bg-accent-50 p-4 text-sm text-accent-700">
+          Ada perubahan yang menunggu persetujuan admin:{" "}
+          {(pending ?? []).map((p) => Object.keys(p.changes as object).join(", ")).join("; ")}
+        </div>
+      )}
+      <PhotoManager villaId={id} photos={photos ?? []} maxPhotos={maxPhotos} isAdmin={profile.role === "admin"} />
+      <VillaForm
+        villa={villa}
+        waNumber={contact?.wa_number ?? ""}
+        facilities={facilities ?? []}
+        chosen={(chosen ?? []).map((c) => c.facility_id)}
+      />
+    </div>
+  );
+}
