@@ -31,7 +31,7 @@ create type public.blocklist_type as enum ('nik', 'wa', 'email', 'bank_account')
 
 -- ---------- HELPER: updated_at ----------
 create or replace function public.set_updated_at()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = public as $$
 begin
   new.updated_at = now();
   return new;
@@ -309,7 +309,7 @@ declare
   v_max integer;
   v_count integer;
 begin
-  if public.is_admin() then return new; end if;
+  if public.is_admin() or auth.uid() is null then return new; end if;
   select p.max_photos into v_max
   from public.villas v
   join public.subscriptions s on s.user_id = v.owner_id
@@ -643,7 +643,7 @@ select
   v.calendar_confirmed_at,
   (p.verified_at is not null) as owner_verified,
   case when p.bank_account_verified then p.bank_account_name end as verified_bank_name,
-  pk.display_priority,
+  coalesce(pk.display_priority, 0) as display_priority,
   (select ph.storage_path from public.villa_photos ph
      where ph.villa_id = v.id order by ph.is_cover desc, ph.sort_order limit 1) as cover_path,
   (select round(avg(r.rating)::numeric, 1) from public.reviews r
