@@ -73,7 +73,7 @@ export default async function HomePage() {
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-12">
         <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">Peta area & wisata terdekat</h2>
         <p className="mb-4 text-sm text-muted sm:text-base">
-          Kota Batu terbagi 3 kecamatan. Klik area untuk melihat villanya, atau klik ikon wisata untuk mencari villa di dekatnya.
+          Kota Batu terbagi 3 kecamatan dan 24 desa/kelurahan. Klik wilayah untuk melihat villa di sana, atau klik pin wisata untuk mencari villa di dekatnya. Perbesar peta untuk melihat nama desa.
         </p>
         <AreaMapLazy villas={mapVillas} />
         <div className="mt-4 grid gap-3 sm:grid-cols-3">

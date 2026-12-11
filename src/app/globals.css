@@ -65,3 +65,11 @@ a.btn {
 }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Peta beranda: dasar peta dibuat pudar agar warna wilayah tetap lembut. */
+.map-soft-tiles { filter: grayscale(0.85) brightness(1.06) contrast(0.9); opacity: 0.85; }
+.map-label {
+  display: inline-block;
+  white-space: nowrap;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 6px #fff;
+}

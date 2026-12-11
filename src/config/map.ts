@@ -1,6 +1,6 @@
 /**
  * Titik peta beranda. Koordinat wisata dari OpenStreetMap (diperiksa Des 2026);
- * zona kecamatan adalah perkiraan pusat area, bukan batas resmi.
+ * pusat kecamatan dipakai untuk daftar "wisata dekat"; batas resmi ada di public/geo/batu-wilayah.json (Kemendagri).
  */
 export const AREA_ZONES = [
   { value: "bumiaji", label: "Kec. Bumiaji", center: [-7.822, 112.527] as [number, number], radius: 3200, desc: "Kebun apel, Selecta, Coban Talun" },
