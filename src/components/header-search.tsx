@@ -182,7 +182,7 @@ export function HeaderSearch() {
               if (q.trim() && results[active] && norm(results[active].name).startsWith(norm(q))) goVilla(results[active].slug);
               else goSearch();
             }}
-            className="flex h-10 items-stretch overflow-hidden rounded-xl border-2 border-brand-600 bg-white sm:h-11"
+            className="flex h-10 items-stretch overflow-hidden rounded-xl border border-[#dfe5e1] bg-white transition-colors focus-within:border-brand-500 sm:h-11"
           >
             <input
               ref={input}
