@@ -182,7 +182,7 @@ export function HeaderSearch() {
               if (q.trim() && results[active] && norm(results[active].name).startsWith(norm(q))) goVilla(results[active].slug);
               else goSearch();
             }}
-            className="flex h-10 items-center gap-1.5 rounded-xl border-2 border-brand-600 bg-white p-0.5 pl-3 sm:h-11 sm:pl-4"
+            className="flex h-10 items-stretch overflow-hidden rounded-xl border-2 border-brand-600 bg-white sm:h-11"
           >
             <input
               ref={input}
@@ -204,19 +204,19 @@ export function HeaderSearch() {
                   setActive((a) => Math.max(a - 1, 0));
                 }
               }}
-              placeholder="Cari villa atau fasilitas"
+              placeholder="Cari villa &amp; fasilitas"
               aria-label="Cari nama villa atau fasilitas"
               role="combobox"
               aria-expanded={results.length > 0}
               aria-controls="saran-villa"
               onFocus={() => setOpen(true)}
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted sm:text-[15px]"
+              className="min-w-0 flex-1 bg-transparent pl-3 pr-1 text-sm sm:pl-4 outline-none placeholder:text-muted sm:text-[15px]"
             />
             {q && (
               <button
                 type="button"
                 onClick={() => setQ("")}
-                className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-surface"
+                className="mr-1 grid h-8 min-h-0! min-w-0! w-8 self-center place-items-center rounded-full text-muted hover:bg-surface"
                 aria-label="Hapus teks"
               >
                 <X className="h-4 w-4" />
@@ -224,7 +224,7 @@ export function HeaderSearch() {
             )}
             <button
               type="submit"
-              className="grid h-full shrink-0 place-items-center rounded-lg bg-brand-600 px-4 text-white transition hover:bg-brand-700 sm:px-6"
+              className="grid min-h-0! min-w-0! shrink-0 place-items-center bg-brand-600 px-4 text-white transition hover:bg-brand-700 sm:px-6"
               aria-label="Cari"
             >
               <Search className="h-[18px] w-[18px]" strokeWidth={2.4} aria-hidden />
