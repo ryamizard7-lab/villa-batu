@@ -44,7 +44,7 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
     password,
     options: {
       data: { full_name: fullName },
-      emailRedirectTo: `${await origin()}/auth/callback?next=/owner`,
+      emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(safeNext(String(form.get("next") ?? "")))}`,
     },
   });
   if (error) return { error: translate(error.message) };
@@ -70,13 +70,3 @@ export async function setPassword(_: AuthState, form: FormData): Promise<AuthSta
   redirect("/owner");
 }
 
-export async function signInWithGoogle(form: FormData) {
-  const supabase = await createClient();
-  const next = safeNext(String(form.get("next") ?? ""));
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: { redirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(next)}` },
-  });
-  if (error || !data.url) redirect("/masuk?error=google");
-  redirect(data.url);
-}

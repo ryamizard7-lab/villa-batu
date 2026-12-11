@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "./logo";
+import { AccountMenu } from "./account-menu";
 
 export function SiteHeader() {
   return (
@@ -10,15 +11,10 @@ export function SiteHeader() {
           <Link href="/villa" className="hidden rounded-full px-4 py-2.5 hover:bg-surface sm:block">
             Cari villa
           </Link>
-          <Link href="/untuk-owner" className="hidden rounded-full px-4 py-2.5 hover:bg-surface md:block">
+          <Link href="/daftar-villa" className="hidden rounded-full px-4 py-2.5 hover:bg-surface md:block">
             Daftarkan villa
           </Link>
-          <Link
-            href="/masuk"
-            className="rounded-full border border-line px-4 py-2.5 shadow-sm transition hover:shadow-card"
-          >
-            Masuk
-          </Link>
+          <AccountMenu />
         </nav>
       </div>
     </header>

@@ -1,7 +1,7 @@
 import "server-only";
 import { publicClient } from "./supabase/public";
 import type { BookedSlot, Facility, PublicVilla, SpecialPrice, VillaPhoto } from "./types";
-import { addDays, daysAgo, todayWIB } from "./format";
+import { addDays, areaLabel, daysAgo, todayWIB } from "./format";
 export type NearbyRow = { id: string; category: string; name: string; distance_m: number };
 
 export type VillaFilters = {
@@ -12,6 +12,9 @@ export type VillaFilters = {
   checkIn?: string;
   checkOut?: string;
   facilities?: string[];
+  q?: string;
+  bedrooms?: number;
+  mode?: "nightly" | "hourly";
   sort?: "rekomendasi" | "termurah" | "kapasitas" | "rating";
 };
 
@@ -34,6 +37,9 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
     checkIn: checkIn && ISO.test(checkIn) ? checkIn : undefined,
     checkOut: checkOut && ISO.test(checkOut) ? checkOut : undefined,
     facilities: s("fasilitas")?.split(",").filter(Boolean),
+    q: s("q")?.trim().slice(0, 100) || undefined,
+    bedrooms: n("kamar"),
+    mode: (["nightly", "hourly"] as const).find((x) => x === s("mode")),
     sort: (["rekomendasi", "termurah", "kapasitas", "rating"] as const).find((x) => x === sort),
   };
 }
@@ -48,9 +54,15 @@ function dailyShuffleKey(id: string) {
 
 export async function listVillas(f: VillaFilters = {}) {
   const sb = publicClient();
+  // "villa 20 orang" → kapasitas minimal 20.
+  const people = f.q?.match(/(\d{1,3})\s*(orang|tamu|pax|org)/i);
+  if (people && !f.guests) f = { ...f, guests: Number(people[1]) };
   let q = sb.rpc("public_villas").select("*");
   if (f.area) q = q.eq("area", f.area);
   if (f.guests) q = q.gte("capacity", f.guests);
+  if (f.bedrooms) q = q.gte("bedrooms", f.bedrooms);
+  if (f.mode === "nightly") q = q.in("rental_mode", ["nightly", "both"]);
+  if (f.mode === "hourly") q = q.in("rental_mode", ["hourly", "both"]);
   const { data, error } = await q;
   if (error) throw error;
   let villas = (data ?? []) as unknown as PublicVilla[];
@@ -84,6 +96,13 @@ export async function listVillas(f: VillaFilters = {}) {
     villas = villas.filter((v) => !blocked.has(v.id) && (daysAgo(v.calendar_confirmed_at) ?? 999) <= 30);
   }
 
+  // Pencarian kata/kalimat: beri skor relevansi, buang yang tidak cocok.
+  let score: Map<string, number> | null = null;
+  if (f.q) {
+    score = await relevance(sb, villas, f.q);
+    villas = villas.filter((v) => (score!.get(v.id) ?? 0) > 0);
+  }
+
   const stale = (v: PublicVilla) => ((daysAgo(v.calendar_confirmed_at) ?? 999) > 14 ? 1 : 0);
   switch (f.sort) {
     case "termurah":
@@ -96,6 +115,10 @@ export async function listVillas(f: VillaFilters = {}) {
       villas.sort((a, b) => (b.rating_avg ?? 0) - (a.rating_avg ?? 0) || b.rating_count - a.rating_count);
       break;
     default:
+      if (score) {
+        villas.sort((a, b) => score!.get(b.id)! - score!.get(a.id)! || stale(a) - stale(b));
+        break;
+      }
       // Rekomendasi: prioritas paket → kalender segar → acak harian (PRD bagian 8).
       villas.sort(
         (a, b) =>
@@ -140,4 +163,104 @@ export async function getVillaBySlug(slug: string) {
 export async function listFacilities() {
   const { data } = await publicClient().from("facilities").select("id, slug, name, icon").order("sort_order");
   return (data ?? []) as Facility[];
+}
+
+// ------------------------------------------------------------ Pencarian
+
+const STOPWORDS = new Set(
+  "villa vila di ke dan yang untuk dengan dekat ada buat cari mau sewa murah bagus yg the a in near kota batu malang jawa timur orang tamu pax".split(" "),
+);
+
+/** Sinonim sederhana supaya kata sehari-hari tetap ketemu. */
+const SYNONYMS: Record<string, string[]> = {
+  kolam: ["kolam renang", "pool"],
+  renang: ["kolam renang", "pool"],
+  pool: ["kolam renang"],
+  wifi: ["wi-fi", "internet"],
+  bbq: ["alat bbq", "barbeque", "bakar"],
+  bakar: ["bbq"],
+  karaoke: ["karaoke"],
+  parkir: ["parkir"],
+  bus: ["parkir bus", "elf"],
+  elf: ["parkir bus"],
+  rombongan: ["rombongan", "kapasitas besar"],
+  keluarga: ["keluarga"],
+  pemandangan: ["view", "pemandangan"],
+  view: ["pemandangan", "view"],
+  gunung: ["gunung", "view"],
+  apel: ["apel", "kebun"],
+  sejuk: ["sejuk", "dingin"],
+  panas: ["air panas"],
+  dapur: ["dapur"],
+  jatim: ["jatim park", "jawa timur park"],
+  alun: ["alun-alun"],
+  museum: ["museum angkut", "museum"],
+  selecta: ["selecta"],
+  songgoriti: ["songgoriti"],
+};
+
+/** Kata cocok bila ada kata di teks yang sama persis, atau diawali token (untuk token ≥ 5 huruf). Frasa: cocok substring. */
+function hasTerm(hay: string, term: string) {
+  if (term.includes(" ")) return hay.includes(term);
+  return hay.split(" ").some((w) => w === term || (term.length >= 5 && w.startsWith(term)));
+}
+
+function norm(s: string) {
+  return s.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(/\s+/g, " ").trim();
+}
+
+async function relevance(sb: ReturnType<typeof publicClient>, villas: PublicVilla[], raw: string) {
+  const text = norm(raw);
+  const tokens = text.split(" ").filter((t) => t.length > 1 && !STOPWORDS.has(t) && !/^\d+$/.test(t));
+  const out = new Map<string, number>();
+  const ids = villas.map((v) => v.id);
+  if (!ids.length) return out;
+
+  // Kalimat yang hanya berisi kata umum ("villa di batu") tetap menampilkan semua.
+  if (!tokens.length) {
+    ids.forEach((id) => out.set(id, 1));
+    return out;
+  }
+
+  const [{ data: vf }, { data: nb }] = await Promise.all([
+    sb.from("villa_facilities").select("villa_id, facilities(name)").in("villa_id", ids),
+    sb.from("villa_nearby_places").select("villa_id, name, distance_m").in("villa_id", ids).lte("distance_m", 5000),
+  ]);
+  const fac = new Map<string, string>();
+  for (const r of (vf ?? []) as unknown as { villa_id: string; facilities: { name: string } | null }[]) {
+    fac.set(r.villa_id, `${fac.get(r.villa_id) ?? ""} ${norm(r.facilities?.name ?? "")}`);
+  }
+  const near = new Map<string, string>();
+  for (const r of nb ?? []) near.set(r.villa_id, `${near.get(r.villa_id) ?? ""} ${norm(r.name)}`);
+
+  for (const v of villas) {
+    const fields: [string, number][] = [
+      [norm(v.name), 6],
+      [norm(`${v.village ?? ""} ${areaLabel(v.area)}`), 5],
+      [fac.get(v.id) ?? "", 4],
+      [near.get(v.id) ?? "", 2],
+      [norm(`${v.description ?? ""} ${v.rules ?? ""}`), 1],
+    ];
+    let total = 0;
+    let matched = 0;
+    for (const t of tokens) {
+      const variants = [t, ...(SYNONYMS[t] ?? [])];
+      let best = 0;
+      for (const [hay, w] of fields) {
+        if (!hay) continue;
+        for (const variant of variants) {
+          if (hasTerm(hay, variant)) best = Math.max(best, w * (variant === t ? 1 : 0.8));
+        }
+      }
+      if (best > 0) matched++;
+      total += best;
+    }
+    // Wajib cocok minimal separuh kata penting; frasa utuh di nama dapat bonus.
+    if (matched >= Math.ceil(tokens.length / 2)) {
+      if (norm(v.name).includes(tokens.join(" "))) total += 10;
+      if (/rombongan|besar/.test(text) && v.capacity >= 20) total += 3;
+      out.set(v.id, total + matched * 2);
+    } else out.set(v.id, 0);
+  }
+  return out;
 }

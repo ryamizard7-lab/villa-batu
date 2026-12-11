@@ -81,17 +81,22 @@ export default async function OwnerHome({ searchParams }: PageProps<"/owner">) {
     return (
       <Card title={`Halo, ${profile.full_name ?? "owner"}!`}>
         <p className="text-muted">
-          Akunmu sudah aktif tetapi belum terhubung ke villa. Selama beta, pendaftaran villa dibantu tim kami. Hubungi
-          admin dan sebutkan email akunmu: <b className="text-ink">{profile.email}</b>
+          Akunmu sudah aktif. Daftarkan villa pertamamu lewat formulir langkah demi langkah, atau minta bantuan admin
+          (sebutkan email akunmu: <b className="text-ink">{profile.email}</b>).
         </p>
-        <a
-          href={`https://wa.me/${siteConfig.adminWhatsapp}?text=${encodeURIComponent(`Halo admin, saya ingin mendaftarkan villa. Email akun saya: ${profile.email}`)}`}
-          target="_blank"
-          rel="noopener"
-          className="mt-4 inline-block rounded-full bg-accent-400 px-6 py-3 font-bold text-ink"
-        >
-          Hubungi admin via WhatsApp
-        </a>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Link href="/daftar-villa" className="rounded-full bg-brand-600 px-6 py-3 font-bold text-white">
+            Daftarkan villa
+          </Link>
+          <a
+            href={`https://wa.me/${siteConfig.adminWhatsapp}?text=${encodeURIComponent(`Halo admin, saya ingin mendaftarkan villa. Email akun saya: ${profile.email}`)}`}
+            target="_blank"
+            rel="noopener"
+            className="rounded-full border border-ink px-6 py-3 font-bold text-ink"
+          >
+            Minta bantuan admin
+          </a>
+        </div>
       </Card>
     );
   }

@@ -7,8 +7,9 @@ import { NearbyManager } from "./nearby-manager";
 
 export const metadata = { title: "Edit villa" };
 
-export default async function EditVillaPage({ params }: PageProps<"/owner/villa/[id]">) {
+export default async function EditVillaPage({ params, searchParams }: PageProps<"/owner/villa/[id]">) {
   const { id } = await params;
+  const pesan = (await searchParams).pesan;
   const { supabase, profile } = await requireUser(`/owner/villa/${id}`);
   const [{ data: villa }, { data: contact }, { data: facilities }, { data: chosen }, { data: photos }, { data: pending }, { data: nearby }] = await Promise.all([
     supabase.from("villas").select("*").eq("id", id).maybeSingle(),
@@ -35,6 +36,9 @@ export default async function EditVillaPage({ params }: PageProps<"/owner/villa/
         <h1 className="mt-1 text-2xl font-extrabold">Edit · {villa.name}</h1>
         {profile.role === "admin" && <p className="text-sm text-accent-700">Kamu mengubah villa ini sebagai admin (atas nama owner).</p>}
       </div>
+      {typeof pesan === "string" && (
+        <p className="rounded-card bg-brand-50 p-4 font-semibold text-brand-900" role="status">{pesan}</p>
+      )}
       {(pending ?? []).length > 0 && (
         <div className="rounded-card bg-accent-50 p-4 text-sm text-accent-700">
           Ada perubahan yang menunggu persetujuan admin:{" "}

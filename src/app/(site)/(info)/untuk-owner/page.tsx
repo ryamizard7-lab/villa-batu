@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { BadgeCheck, CalendarCheck, ChartColumn, HandCoins } from "lucide-react";
+import Link from "next/link";
 import { ProsePage } from "@/components/prose-page";
+import { RegistrationSteps } from "@/components/registration-steps";
 import { publicClient } from "@/lib/supabase/public";
 import { rupiah } from "@/lib/format";
 import { siteConfig } from "@/config/site";
@@ -39,6 +41,15 @@ export default async function UntukOwnerPage() {
         ))}
       </div>
 
+      <h2 id="cara-daftar" className="scroll-mt-24 pt-4 text-2xl font-extrabold">Cara mendaftarkan villa</h2>
+      <RegistrationSteps compact />
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href="/daftar-villa" className="rounded-full bg-brand-600 px-6 py-3.5 font-bold text-white no-underline hover:bg-brand-700">
+          Daftarkan villa sekarang
+        </Link>
+        <span className="text-sm text-muted">Sekitar 10 menit · siapkan KTP dan foto villa</span>
+      </div>
+
       <h2 className="pt-4 text-2xl font-extrabold">Paket</h2>
       <div className="grid gap-4 sm:grid-cols-3">
         {(packages ?? []).map((p) => (
@@ -58,10 +69,9 @@ export default async function UntukOwnerPage() {
       </div>
 
       <div className="rounded-3xl bg-brand-700 p-8 text-white">
-        <h2 className="text-2xl font-extrabold">Pendaftaran dibantu tim kami</h2>
+        <h2 className="text-2xl font-extrabold">Butuh bantuan mendaftar?</h2>
         <p className="mt-2 text-brand-100">
-          Selama beta, tim kami datang ke villamu untuk mengecek dokumen dan memotret villa, lalu membuatkan akun.
-          Kamu cukup mengisi kalender dari HP.
+          Tim kami bisa membantu mengisi data, datang ke villamu untuk mengecek dokumen, dan memotret villa.
         </p>
         <a
           href={`https://wa.me/${siteConfig.adminWhatsapp}?text=${waText}`}
