@@ -184,6 +184,13 @@ export function HeaderSearch() {
             }}
             className="flex h-10 items-stretch overflow-hidden rounded-xl border border-[#dfe5e1] bg-white transition-colors focus-within:border-brand-500 sm:h-11"
           >
+            <span className="relative flex min-w-0 flex-1">
+            {!q && (
+              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center truncate text-sm text-muted sm:left-4 sm:text-[15px]" aria-hidden>
+                <span className="sm:hidden">Cari villa</span>
+                <span className="hidden sm:inline">Cari villa &amp; fasilitas</span>
+              </span>
+            )}
             <input
               ref={input}
               type="text"
@@ -204,14 +211,14 @@ export function HeaderSearch() {
                   setActive((a) => Math.max(a - 1, 0));
                 }
               }}
-              placeholder="Cari villa &amp; fasilitas"
               aria-label="Cari nama villa atau fasilitas"
               role="combobox"
               aria-expanded={results.length > 0}
               aria-controls="saran-villa"
               onFocus={() => setOpen(true)}
-              className="min-w-0 flex-1 bg-transparent pl-3 pr-1 text-sm sm:pl-4 outline-none placeholder:text-muted sm:text-[15px]"
+              className="min-w-0 flex-1 bg-transparent pl-3 pr-1 text-sm outline-none sm:pl-4 sm:text-[15px]"
             />
+            </span>
             {q && (
               <button
                 type="button"
