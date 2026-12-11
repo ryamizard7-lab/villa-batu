@@ -31,11 +31,11 @@ export function Wordmark({ className = "" }: { className?: string }) {
   );
 }
 
-export function Logo({ className = "" }: { className?: string }) {
+export function Logo({ className = "", collapse = false }: { className?: string; collapse?: boolean }) {
   return (
     <Link href="/" className={`flex items-center gap-1.5 ${className}`} aria-label={`${siteConfig.name}, ke beranda`}>
       <LogoMark className="h-9 w-10" />
-      <Wordmark className="text-xl" />
+      <Wordmark className={collapse ? "hidden text-xl sm:inline" : "text-xl"} />
     </Link>
   );
 }
