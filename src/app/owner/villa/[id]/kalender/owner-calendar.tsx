@@ -1,5 +1,6 @@
 "use client";
 
+import { siteConfig } from "@/config/site";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { ChevronLeft, ChevronRight, Loader2, Trash2 } from "lucide-react";
@@ -12,7 +13,7 @@ type Villa = { id: string; rental_mode: string; open_time: string | null; close_
 const DOW = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 const SOURCES = [
   ["other", "Lainnya (OTA, langsung, dll)"],
-  ["villabatu", "Dari villabatu"],
+  ["villabatu", `Dari ${siteConfig.name}`],
 ];
 
 function monthGrid(ym: string) {

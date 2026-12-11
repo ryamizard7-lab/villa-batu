@@ -1,7 +1,7 @@
 // Satu tempat untuk identitas situs. Domain/nama final belum diputuskan,
 // jadi ubah di sini (atau lewat env) tanpa mencari di seluruh kode.
 export const siteConfig = {
-  name: process.env.NEXT_PUBLIC_SITE_NAME ?? "villabatu",
+  name: process.env.NEXT_PUBLIC_SITE_NAME ?? "infovillabatu",
   tagline: "Villa Kota Batu, langsung dari owner",
   description:
     "Cari villa di Kota Batu dengan harga langsung dari owner, tanpa komisi. Owner terverifikasi, chat langsung lewat WhatsApp.",
