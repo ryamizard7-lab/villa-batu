@@ -6,6 +6,9 @@ import { ClearFilters, FilterBar } from "@/components/filter-bar";
 import { TrackOnMount } from "@/components/track-on-mount";
 import { listFacilities, listVillas, parseFilters } from "@/lib/villas";
 import { areaLabel, formatDateID } from "@/lib/format";
+import { toMapVillas } from "@/lib/map-villas";
+import { AreaMapLazy } from "@/components/home/area-map-lazy";
+import { MapScrollButton } from "@/components/map-scroll-button";
 
 export const metadata: Metadata = {
   title: "Cari villa di Kota Batu",
@@ -32,8 +35,10 @@ export default async function VillaListPage({ searchParams }: PageProps<"/villa"
 
   const filtered = Boolean(f.q || f.area || f.min || f.max || f.guests || f.checkIn || f.facilities?.length || f.bedrooms || f.mode);
 
+  const mapVillas = toMapVillas(villas, query);
+
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 sm:pt-6">
+    <div className="mx-auto max-w-[1760px] px-4 pt-3 sm:px-6 lg:pt-5">
       <div className="mb-3">
         <Suspense>
           <SearchBar compact initial={{ q: f.q, checkIn: f.checkIn, checkOut: f.checkOut, guests: f.guests }} />
@@ -42,13 +47,6 @@ export default async function VillaListPage({ searchParams }: PageProps<"/villa"
       <Suspense>
         <FilterBar facilities={facilities} />
       </Suspense>
-
-      <div className="mb-5 mt-5">
-        <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
-          {f.q ? <>{villas.length} villa untuk &ldquo;{f.q}&rdquo;</> : <>{villas.length} villa tersedia</>}
-        </h1>
-        <p className="text-sm text-muted">{summary.join(" · ")}</p>
-      </div>
 
       {filtered && (
         <TrackOnMount
@@ -65,19 +63,39 @@ export default async function VillaListPage({ searchParams }: PageProps<"/villa"
         />
       )}
 
-      {villas.length ? (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-6 pb-12 sm:gap-x-6 sm:gap-y-10 md:grid-cols-3 xl:grid-cols-4">
-          {villas.map((v, i) => (
-            <VillaCard key={v.id} villa={v} query={query} priority={i < 4} />
-          ))}
+      {/* HP: peta di atas, daftar villa seperti panel yang ditarik naik. Desktop: peta di kiri, daftar di kanan. */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-8 lg:pt-5">
+        <div className="sticky top-[121px] z-0 -mx-4 h-[46svh] overflow-hidden sm:-mx-6 lg:top-[137px] lg:mx-0 lg:h-[calc(100svh-153px)]">
+          <AreaMapLazy villas={mapVillas} variant="search" />
         </div>
-      ) : (
-        <div className="mb-12 flex flex-col items-center gap-4 rounded-card bg-surface px-6 py-16 text-center">
-          <h2 className="text-xl font-bold">Belum ada villa yang cocok</h2>
-          <p className="max-w-md text-muted">Coba kata lain (misalnya nama daerah atau fasilitas), ubah tanggal, atau kurangi filter.</p>
-          <ClearFilters />
-        </div>
-      )}
+
+        <section className="relative z-10 -mx-4 -mt-6 rounded-t-3xl bg-white px-4 pb-12 pt-2.5 shadow-[0_-8px_24px_rgb(0_0_0/0.12)] sm:-mx-6 sm:px-6 lg:mx-0 lg:mt-0 lg:rounded-none lg:px-0 lg:pt-0 lg:shadow-none">
+          <span className="mx-auto mb-3 block h-1 w-10 rounded-full bg-line lg:hidden" aria-hidden />
+          <div className="mb-4 text-center lg:mb-5 lg:text-left">
+            <h1 className="text-base font-bold tracking-tight lg:text-2xl lg:font-extrabold">
+              {f.q ? <>{villas.length} villa untuk &ldquo;{f.q}&rdquo;</> : <>{villas.length} villa tersedia</>}
+            </h1>
+            <p className="text-xs text-muted lg:text-sm">{summary.join(" · ")}</p>
+          </div>
+
+          {villas.length ? (
+            <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 md:grid-cols-3 lg:grid-cols-2 2xl:grid-cols-3">
+              {villas.map((v, i) => (
+                <div key={v.id} data-map-slug={v.slug} className="min-w-0">
+                  <VillaCard villa={v} query={query} priority={i < 4} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-4 rounded-card bg-surface px-6 py-16 text-center">
+              <h2 className="text-xl font-bold">Belum ada villa yang cocok</h2>
+              <p className="max-w-md text-muted">Coba kata lain (misalnya nama daerah atau fasilitas), ubah tanggal, atau kurangi filter.</p>
+              <ClearFilters />
+            </div>
+          )}
+        </section>
+      </div>
+      <MapScrollButton />
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { SearchBar } from "@/components/search-bar";
 import { VillaRail } from "@/components/villa-card";
 import { AreaMapLazy } from "@/components/home/area-map-lazy";
 import { listVillas } from "@/lib/villas";
-import { rupiahShort, startingPrice } from "@/lib/format";
+import { toMapVillas } from "@/lib/map-villas";
 import { siteConfig } from "@/config/site";
 import { AREA_ZONES, ATTRACTIONS } from "@/config/map";
 
@@ -29,9 +29,7 @@ export default async function HomePage() {
     { title: "Muat rombongan 20+ orang", href: "/villa?tamu=20", items: villas.filter((v) => v.capacity >= 20).slice(0, 10) },
   ].filter((r) => r.items.length > 0);
 
-  const mapVillas = villas
-    .filter((v) => v.latitude != null && v.longitude != null)
-    .map((v) => ({ slug: v.slug, name: v.name, lat: v.latitude!, lng: v.longitude!, price: rupiahShort(startingPrice(v).amount) }));
+  const mapVillas = toMapVillas(villas);
 
   return (
     <>

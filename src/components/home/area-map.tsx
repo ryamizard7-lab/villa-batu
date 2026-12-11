@@ -7,7 +7,17 @@ import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { ATTRACTIONS } from "@/config/map";
 
-export type MapVilla = { slug: string; name: string; lat: number; lng: number; price: string };
+export type MapVilla = {
+  slug: string;
+  name: string;
+  lat: number;
+  lng: number;
+  price: string;
+  priceFull?: string;
+  photo?: string;
+  meta?: string;
+  href?: string;
+};
 
 type Props = { kode: string; area: "batu" | "bumiaji" | "junrejo"; nama: string; jenis?: string; label: [number, number] };
 type Wilayah = { kecamatan: FeatureCollection<MultiPolygon, Props>; desa: FeatureCollection<MultiPolygon, Props> };
@@ -46,7 +56,8 @@ function labelPoints(fc: FeatureCollection<MultiPolygon, Props>): FeatureCollect
  * Peta jalan ala Google Maps (MapLibre + OpenFreeMap, gratis tanpa kunci API),
  * bisa di-zoom dan digeser, dengan garis keliling kecamatan & desa, pin wisata berlabel, dan harga villa.
  */
-export function AreaMap({ villas }: { villas: MapVilla[] }) {
+export function AreaMap({ villas, variant = "home" }: { villas: MapVilla[]; variant?: "home" | "search" }) {
+  const search = variant === "search";
   const el = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const [layer, setLayer] = useState<"semua" | "wisata" | "villa">("semua");
@@ -71,7 +82,8 @@ export function AreaMap({ villas }: { villas: MapVilla[] }) {
         zoom: el.current.clientWidth < 640 ? 12 : 12.8,
         minZoom: 9,
         maxZoom: 19,
-        cooperativeGestures: true,
+        // Di beranda peta tidak menahan scroll halaman; di halaman cari peta bisa langsung digeser.
+        cooperativeGestures: !search,
         attributionControl: { compact: true, customAttribution: "Batas wilayah: Kemendagri" },
         locale: {
           "CooperativeGesturesHandler.WindowsHelpText": "Tekan Ctrl + scroll untuk zoom peta",
@@ -88,10 +100,19 @@ export function AreaMap({ villas }: { villas: MapVilla[] }) {
       map.on("zoom", syncZoom);
       syncZoom();
       map.addControl(new ml.NavigationControl({ showCompass: false }), "top-left");
-      map.addControl(new ml.FullscreenControl(), "top-left");
+      if (!search) map.addControl(new ml.FullscreenControl(), "top-left");
+
+      // Halaman cari: arahkan peta ke villa hasil pencarian.
+      if (search && villas.length) {
+        const b = new ml.LngLatBounds();
+        for (const v of villas) b.extend([v.lng, v.lat]);
+        map.fitBounds(b, { padding: { top: 70, bottom: 50, left: 50, right: 50 }, maxZoom: 14, duration: 0 });
+      }
 
       map.on("load", () => {
         if (!map) return;
+        // Keterangan sumber peta dimulai dalam keadaan ringkas (tombol i) supaya tidak menutupi peta.
+        el.current?.querySelector(".maplibregl-compact-show")?.classList.remove("maplibregl-compact-show");
         map.addSource("desa", { type: "geojson", data: wilayah.desa, promoteId: "kode" });
         map.addSource("kecamatan", { type: "geojson", data: wilayah.kecamatan });
         map.addSource("desa-label", { type: "geojson", data: labelPoints(wilayah.desa) });
@@ -186,18 +207,29 @@ export function AreaMap({ villas }: { villas: MapVilla[] }) {
         node.className = "map-price";
         node.textContent = v.price;
         node.title = v.name;
-        node.addEventListener("click", (e) => {
-          e.stopPropagation();
-          router.push(`/villa/${v.slug}`);
-        });
-        return new ml.Marker({ element: node }).setLngLat([v.lng, v.lat]).addTo(map!);
+        node.dataset.slug = v.slug;
+        const marker = new ml.Marker({ element: node }).setLngLat([v.lng, v.lat]);
+        if (v.photo) {
+          // Kartu kecil ala Airbnb saat pin harga diklik.
+          marker.setPopup(
+            new ml.Popup({ offset: 16, maxWidth: "260px", className: "map-villa-popup" }).setHTML(
+              `<a href="${esc(v.href ?? `/villa/${v.slug}`)}" class="map-villa-card"><img src="${esc(v.photo)}" alt="" loading="lazy"/><span class="map-villa-body"><b>${esc(v.name)}</b>${v.meta ? `<span>${esc(v.meta)}</span>` : ""}<strong>${esc(v.priceFull ?? v.price)}</strong></span></a>`,
+            ),
+          );
+        } else {
+          node.addEventListener("click", (e) => {
+            e.stopPropagation();
+            router.push(`/villa/${v.slug}`);
+          });
+        }
+        return marker.addTo(map!);
       });
     })();
     return () => {
       cancelled = true;
       map?.remove();
     };
-  }, [villas, router]);
+  }, [villas, router, search]);
 
   useEffect(() => {
     const { wisata, villa } = markers.current;
@@ -205,9 +237,25 @@ export function AreaMap({ villas }: { villas: MapVilla[] }) {
     for (const m of villa) m.getElement().style.display = layer === "wisata" ? "none" : "";
   }, [layer]);
 
+  // Halaman cari: kartu villa yang disorot menyalakan pin harganya.
+  useEffect(() => {
+    if (!search) return;
+    let last: HTMLElement | undefined;
+    const onOver = (e: MouseEvent) => {
+      const slug = (e.target as HTMLElement).closest<HTMLElement>("[data-map-slug]")?.dataset.mapSlug;
+      const next = slug ? markers.current.villa.find((m) => m.getElement().dataset.slug === slug)?.getElement() : undefined;
+      if (next === last) return;
+      last?.classList.remove("is-active");
+      next?.classList.add("is-active");
+      last = next;
+    };
+    document.addEventListener("mouseover", onOver);
+    return () => document.removeEventListener("mouseover", onOver);
+  }, [search]);
+
   return (
-    <div className="relative isolate overflow-hidden rounded-3xl border border-line bg-white">
-      <div ref={el} className="h-[460px] w-full bg-[#f2efe9] sm:h-[560px]" aria-label="Peta jalan Kota Batu dengan batas kecamatan, desa, dan tempat wisata" />
+    <div className={search ? "relative isolate h-full overflow-hidden bg-white lg:rounded-3xl lg:border lg:border-line" : "relative isolate overflow-hidden rounded-3xl border border-line bg-white"}>
+      <div ref={el} className={search ? "h-full w-full bg-[#f2efe9]" : "h-[460px] w-full bg-[#f2efe9] sm:h-[560px]"} aria-label="Peta jalan Kota Batu dengan batas kecamatan, desa, dan tempat wisata" />
       <div className="absolute right-3 top-3 z-10 flex gap-1 rounded-full bg-white p-1 text-xs font-semibold shadow-md">
         {(["semua", "wisata", "villa"] as const).map((k) => (
           <button
@@ -220,7 +268,7 @@ export function AreaMap({ villas }: { villas: MapVilla[] }) {
           </button>
         ))}
       </div>
-      <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded-2xl bg-white/95 p-3 text-xs shadow-md sm:block">
+      <div className={`pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded-2xl bg-white/95 p-3 text-xs shadow-md${search ? "" : " sm:block"}`}>
         {(Object.keys(LINE) as Props["area"][]).map((a) => (
           <p key={a} className="flex items-center gap-2 py-0.5 font-semibold">
             <span className="h-0 w-5 rounded" style={{ borderTop: `3px solid ${LINE[a].line}` }} />
