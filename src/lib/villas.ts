@@ -249,7 +249,9 @@ async function relevance(sb: ReturnType<typeof publicClient>, villas: PublicVill
       for (const [hay, w] of fields) {
         if (!hay) continue;
         for (const variant of variants) {
-          if (hasTerm(hay, variant)) best = Math.max(best, w * (variant === t ? 1 : 0.8));
+          // Nama villa: potongan awal kata (min. 3 huruf) sudah cocok, mis. "kab" → "Kabut".
+          const hit = hasTerm(hay, variant) || (w === 6 && variant.length >= 3 && hay.split(" ").some((x) => x.startsWith(variant)));
+          if (hit) best = Math.max(best, w * (variant === t ? 1 : 0.8));
         }
       }
       if (best > 0) matched++;
