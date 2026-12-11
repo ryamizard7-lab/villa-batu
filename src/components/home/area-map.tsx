@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Feature, FeatureCollection, MultiPolygon } from "geojson";
-import "leaflet/dist/leaflet.css";
+import type { FeatureCollection, MultiPolygon } from "geojson";
+import type { Map as MapLibreMap, Marker } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
 import { ATTRACTIONS } from "@/config/map";
 
 export type MapVilla = { slug: string; name: string; lat: number; lng: number; price: string };
@@ -11,141 +12,186 @@ export type MapVilla = { slug: string; name: string; lat: number; lng: number; p
 type Props = { kode: string; area: "batu" | "bumiaji" | "junrejo"; nama: string; jenis?: string; label: [number, number] };
 type Wilayah = { kecamatan: FeatureCollection<MultiPolygon, Props>; desa: FeatureCollection<MultiPolygon, Props> };
 
-/** Warna lembut per kecamatan; tiap desa diberi variasi terang-gelap tipis. */
-const PALETTE: Record<Props["area"], { fills: string[]; line: string; text: string }> = {
-  batu: { fills: ["#c4e5cc", "#a9d7b6", "#dbefe0"], line: "#6fa982", text: "#2f6b45" },
-  bumiaji: { fills: ["#cbe0f5", "#aecbec", "#e1ecf9"], line: "#7a9fc6", text: "#34587f" },
-  junrejo: { fills: ["#f5ddbd", "#ecc796", "#fae9d4"], line: "#cfa06a", text: "#86592a" },
+/** Warna garis keliling per kecamatan (tanpa isian, seperti tanda di Google Maps). */
+const LINE: Record<Props["area"], { line: string; text: string; label: string }> = {
+  batu: { line: "#e5484d", text: "#b42318", label: "Kec. Batu" },
+  bumiaji: { line: "#d4a20b", text: "#8a6a05", label: "Kec. Bumiaji" },
+  junrejo: { line: "#f08c00", text: "#a85d00", label: "Kec. Junrejo" },
 };
+const COLOR_BY_AREA = ["match", ["get", "area"], "batu", LINE.batu.line, "bumiaji", LINE.bumiaji.line, LINE.junrejo.line] as const;
+const TEXT_BY_AREA = ["match", ["get", "area"], "batu", LINE.batu.text, "bumiaji", LINE.bumiaji.text, LINE.junrejo.text] as const;
 
 const KIND: Record<string, { color: string; label: string }> = {
-  taman: { color: "#e48a8a", label: "Taman rekreasi" },
-  alam: { color: "#7cb98f", label: "Wisata alam" },
-  museum: { color: "#9a8fd1", label: "Museum" },
-  kota: { color: "#e3b25f", label: "Pusat kota" },
+  taman: { color: "#d9480f", label: "Taman rekreasi" },
+  alam: { color: "#2f9e44", label: "Wisata alam" },
+  museum: { color: "#7048e8", label: "Museum" },
+  kota: { color: "#1c7ed6", label: "Pusat kota" },
 };
 
-function pin(color: string) {
-  return `<span style="background:${color}" class="block h-6 w-6 -rotate-45 rounded-[50%_50%_50%_0] border-2 border-white shadow-md"><span class="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"></span></span>`;
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+/** Titik label = titik pusat yang tersimpan di data wilayah. */
+function labelPoints(fc: FeatureCollection<MultiPolygon, Props>): FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: fc.features.map((f) => ({
+      type: "Feature",
+      properties: f.properties,
+      geometry: { type: "Point", coordinates: [f.properties.label[1], f.properties.label[0]] },
+    })),
+  };
 }
 
-/** Peta Kota Batu: batas resmi kecamatan & desa (Kemendagri), warna lembut, label nama, pin wisata, dan harga villa. */
+/**
+ * Peta jalan ala Google Maps (MapLibre + OpenFreeMap, gratis tanpa kunci API),
+ * bisa di-zoom dan digeser, dengan garis keliling kecamatan & desa, pin wisata berlabel, dan harga villa.
+ */
 export function AreaMap({ villas }: { villas: MapVilla[] }) {
   const el = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const [layer, setLayer] = useState<"semua" | "wisata" | "villa">("semua");
-  const groups = useRef<{ wisata?: import("leaflet").LayerGroup; villa?: import("leaflet").LayerGroup; map?: import("leaflet").Map }>({});
+  const markers = useRef<{ wisata: Marker[]; villa: Marker[]; map?: MapLibreMap }>({ wisata: [], villa: [] });
 
   useEffect(() => {
     let cancelled = false;
-    let map: import("leaflet").Map | undefined;
+    let map: MapLibreMap | undefined;
     (async () => {
-      const [L, wilayah] = await Promise.all([
-        import("leaflet").then((m) => m.default),
+      const [ml, wilayah] = await Promise.all([
+        import("maplibre-gl"),
         fetch("/geo/batu-wilayah.json").then((r) => r.json() as Promise<Wilayah>),
       ]);
       if (cancelled || !el.current) return;
-      map = L.map(el.current, { scrollWheelZoom: false, zoomSnap: 0.25 });
-      groups.current.map = map;
-      map.createPane("labels");
-      map.getPane("labels")!.style.zIndex = "650";
-      map.getPane("labels")!.style.pointerEvents = "none";
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 18,
-        className: "map-soft-tiles",
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Batas wilayah: Kemendagri',
-      }).addTo(map);
 
-      // Desa: isi warna lembut + garis putih putus-putus.
-      const counter: Record<string, number> = {};
-      const desa = L.geoJSON(wilayah.desa, {
-        style: (f) => {
-          const p = (f as Feature<MultiPolygon, Props>).properties;
-          const i = (counter[p.area] = (counter[p.area] ?? -1) + 1);
-          return { fillColor: PALETTE[p.area].fills[i % 3], fillOpacity: 0.8, color: "#ffffff", weight: 1.6, dashArray: "4 3" };
+      ml.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+      map = new ml.Map({
+        container: el.current,
+        style: "https://tiles.openfreemap.org/styles/liberty",
+        // Mulai dari pusat kota (Alun-alun, Jatim Park, Museum Angkut); geser/zoom untuk area lain.
+        center: [112.528, -7.876],
+        zoom: el.current.clientWidth < 640 ? 12 : 12.8,
+        minZoom: 9,
+        maxZoom: 19,
+        cooperativeGestures: true,
+        attributionControl: { compact: true, customAttribution: "Batas wilayah: Kemendagri" },
+        locale: {
+          "CooperativeGesturesHandler.WindowsHelpText": "Tekan Ctrl + scroll untuk zoom peta",
+          "CooperativeGesturesHandler.MacHelpText": "Tekan ⌘ + scroll untuk zoom peta",
+          "CooperativeGesturesHandler.MobileHelpText": "Pakai dua jari untuk menggeser peta",
+          "NavigationControl.ZoomIn": "Perbesar",
+          "NavigationControl.ZoomOut": "Perkecil",
+          "FullscreenControl.Enter": "Layar penuh",
+          "FullscreenControl.Exit": "Keluar layar penuh",
         },
-        onEachFeature: (f, lyr) => {
-          const p = f.properties as Props;
-          lyr.bindTooltip(`<b>${p.jenis === "Kelurahan" ? "Kel." : "Desa"} ${p.nama}</b><br/>Kec. ${p.area[0].toUpperCase() + p.area.slice(1)}`, { sticky: true });
-          lyr.on({
-            mouseover: (e) => e.target.setStyle({ fillOpacity: 0.9 }),
-            mouseout: (e) => e.target.setStyle({ fillOpacity: 0.8 }),
-            click: () => router.push(`/villa?q=${encodeURIComponent(p.nama)}`),
-          });
-        },
-      }).addTo(map);
+      });
+      markers.current.map = map;
+      const syncZoom = () => el.current?.classList.toggle("map-zoomed-out", map!.getZoom() < 12.3);
+      map.on("zoom", syncZoom);
+      syncZoom();
+      map.addControl(new ml.NavigationControl({ showCompass: false }), "top-left");
+      map.addControl(new ml.FullscreenControl(), "top-left");
 
-      // Kecamatan: garis tegas tapi lembut, tanpa isi.
-      L.geoJSON(wilayah.kecamatan, {
-        interactive: false,
-        style: (f) => ({ fill: false, color: PALETTE[(f as Feature<MultiPolygon, Props>).properties.area].line, weight: 2.5 }),
-      }).addTo(map);
+      map.on("load", () => {
+        if (!map) return;
+        map.addSource("desa", { type: "geojson", data: wilayah.desa, promoteId: "kode" });
+        map.addSource("kecamatan", { type: "geojson", data: wilayah.kecamatan });
+        map.addSource("desa-label", { type: "geojson", data: labelPoints(wilayah.desa) });
+        map.addSource("kec-label", { type: "geojson", data: labelPoints(wilayah.kecamatan) });
 
-      // Label kecamatan (selalu) dan desa (saat diperbesar).
-      const kecLabels = L.layerGroup(
-        wilayah.kecamatan.features.map((f) =>
-          L.marker(f.properties.label, {
-            interactive: false,
-            pane: "labels",
-            icon: L.divIcon({
-              className: "",
-              html: `<span style="color:${PALETTE[f.properties.area].text}" class="map-label -translate-x-1/2 -translate-y-1/2 text-[15px] font-extrabold uppercase tracking-wide">${f.properties.nama.replace("Kec. ", "")}</span>`,
-              iconSize: [0, 0],
-            }),
-          }),
-        ),
-      ).addTo(map);
-      const desaLabels = L.layerGroup(
-        wilayah.desa.features.map((f) =>
-          L.marker(f.properties.label, {
-            interactive: false,
-            pane: "labels",
-            icon: L.divIcon({
-              className: "",
-              html: `<span style="color:${PALETTE[f.properties.area].text}" class="map-label -translate-x-1/2 -translate-y-1/2 text-[11px] font-semibold">${f.properties.nama}</span>`,
-              iconSize: [0, 0],
-            }),
-          }),
-        ),
-      );
-      const syncLabels = () => {
-        const z = map!.getZoom();
-        if (z >= 12.5) {
-          if (!map!.hasLayer(desaLabels)) desaLabels.addTo(map!);
-          if (map!.hasLayer(kecLabels)) map!.removeLayer(kecLabels);
-        } else {
-          if (map!.hasLayer(desaLabels)) map!.removeLayer(desaLabels);
-          if (!map!.hasLayer(kecLabels)) kecLabels.addTo(map!);
-        }
-      };
-      map.on("zoomend", syncLabels);
-      map.fitBounds(desa.getBounds(), { padding: [8, 8] });
-      syncLabels();
+        // Isian transparan (hanya muncul tipis saat disorot) supaya peta di bawah tetap terlihat.
+        map.addLayer({
+          id: "desa-fill",
+          type: "fill",
+          source: "desa",
+          paint: { "fill-color": COLOR_BY_AREA as never, "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.14, 0] },
+        });
+        map.addLayer({
+          id: "desa-line",
+          type: "line",
+          source: "desa",
+          paint: { "line-color": COLOR_BY_AREA as never, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.8, 14, 2], "line-opacity": 0.7, "line-dasharray": [2, 2] },
+        });
+        map.addLayer({
+          id: "kec-line",
+          type: "line",
+          source: "kecamatan",
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: { "line-color": COLOR_BY_AREA as never, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2.5, 14, 5], "line-opacity": 0.9 },
+        });
+        map.addLayer({
+          id: "desa-label",
+          type: "symbol",
+          source: "desa-label",
+          minzoom: 12.5,
+          layout: { "text-field": ["get", "nama"], "text-font": ["Noto Sans Regular"], "text-size": 12, "text-allow-overlap": false },
+          paint: { "text-color": TEXT_BY_AREA as never, "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
+        });
+        map.addLayer({
+          id: "kec-label",
+          type: "symbol",
+          source: "kec-label",
+          maxzoom: 12.5,
+          layout: {
+            "text-field": ["upcase", ["slice", ["get", "nama"], 5]],
+            "text-font": ["Noto Sans Bold"],
+            "text-size": 15,
+            "text-letter-spacing": 0.08,
+          },
+          paint: { "text-color": TEXT_BY_AREA as never, "text-halo-color": "#ffffff", "text-halo-width": 2 },
+        });
 
-      const wisata = L.layerGroup(
-        ATTRACTIONS.map((a) =>
-          L.marker(a.pos, {
-            title: a.name,
-            icon: L.divIcon({ className: "", html: pin(KIND[a.kind].color), iconSize: [24, 24], iconAnchor: [12, 26] }),
-          }).bindPopup(`<b>${a.name}</b><br/><span style="color:#64748b">${KIND[a.kind].label}</span><br/><a href="/villa?q=${encodeURIComponent(a.name.split(" ·")[0])}">Cari villa di dekatnya →</a>`),
-        ),
-      ).addTo(map);
+        let hovered: string | number | undefined;
+        map.on("mousemove", "desa-fill", (e) => {
+          const f = e.features?.[0];
+          if (!f || !map) return;
+          if (hovered !== undefined) map.setFeatureState({ source: "desa", id: hovered }, { hover: false });
+          hovered = f.id;
+          if (hovered !== undefined) map.setFeatureState({ source: "desa", id: hovered }, { hover: true });
+          map.getCanvas().style.cursor = "pointer";
+        });
+        map.on("mouseleave", "desa-fill", () => {
+          if (hovered !== undefined) map?.setFeatureState({ source: "desa", id: hovered }, { hover: false });
+          hovered = undefined;
+          if (map) map.getCanvas().style.cursor = "";
+        });
+        map.on("click", "desa-fill", (e) => {
+          const p = e.features?.[0]?.properties as Props | undefined;
+          if (!p || !map) return;
+          new ml.Popup({ offset: 8 })
+            .setLngLat(e.lngLat)
+            .setHTML(
+              `<b>${p.jenis === "Kelurahan" ? "Kel." : "Desa"} ${esc(p.nama)}</b><br/><span style="color:#64748b">${LINE[p.area].label}</span><br/><a href="/villa?q=${encodeURIComponent(p.nama)}" style="color:#15803d;font-weight:600">Lihat villa di sini →</a>`,
+            )
+            .addTo(map);
+        });
+      });
 
-      const villa = L.layerGroup(
-        villas.map((v) =>
-          L.marker([v.lat, v.lng], {
-            title: v.name,
-            icon: L.divIcon({
-              className: "",
-              html: `<span class="whitespace-nowrap rounded-full border border-black/10 bg-white px-2 py-1 text-xs font-bold text-ink shadow-md">${v.price}</span>`,
-              iconSize: [0, 0],
-              iconAnchor: [24, 12],
-            }),
-          }).bindPopup(`<b>${v.name}</b><br/><a href="/villa/${v.slug}">Lihat villa →</a>`),
-        ),
-      ).addTo(map);
-      groups.current.wisata = wisata;
-      groups.current.villa = villa;
+      // Pin wisata berlabel (seperti tempat di Google Maps).
+      markers.current.wisata = ATTRACTIONS.map((a) => {
+        const node = document.createElement("div");
+        node.className = "map-poi";
+        node.innerHTML = `<span class="map-poi-dot" style="background:${KIND[a.kind].color}"></span><span class="map-poi-name" style="color:${KIND[a.kind].color}">${esc(a.name)}</span>`;
+        return new ml.Marker({ element: node, anchor: "left", offset: [-9, 0] })
+          .setLngLat([a.pos[1], a.pos[0]])
+          .setPopup(
+            new ml.Popup({ offset: 14 }).setHTML(
+              `<b>${esc(a.name)}</b><br/><span style="color:#64748b">${KIND[a.kind].label}</span><br/><a href="/villa?q=${encodeURIComponent(a.name.split(" ·")[0])}" style="color:#15803d;font-weight:600">Cari villa di dekatnya →</a>`,
+            ),
+          )
+          .addTo(map!);
+      });
+
+      markers.current.villa = villas.map((v) => {
+        const node = document.createElement("button");
+        node.type = "button";
+        node.className = "map-price";
+        node.textContent = v.price;
+        node.title = v.name;
+        node.addEventListener("click", (e) => {
+          e.stopPropagation();
+          router.push(`/villa/${v.slug}`);
+        });
+        return new ml.Marker({ element: node }).setLngLat([v.lng, v.lat]).addTo(map!);
+      });
     })();
     return () => {
       cancelled = true;
@@ -154,21 +200,15 @@ export function AreaMap({ villas }: { villas: MapVilla[] }) {
   }, [villas, router]);
 
   useEffect(() => {
-    const { map, wisata, villa } = groups.current;
-    if (!map || !wisata || !villa) return;
-    for (const [g, show] of [
-      [wisata, layer !== "villa"],
-      [villa, layer !== "wisata"],
-    ] as const) {
-      if (show && !map.hasLayer(g)) g.addTo(map);
-      if (!show && map.hasLayer(g)) map.removeLayer(g);
-    }
+    const { wisata, villa } = markers.current;
+    for (const m of wisata) m.getElement().style.display = layer === "villa" ? "none" : "";
+    for (const m of villa) m.getElement().style.display = layer === "wisata" ? "none" : "";
   }, [layer]);
 
   return (
-    <div className="relative isolate overflow-hidden rounded-3xl border border-line">
-      <div ref={el} className="h-[420px] w-full bg-[#eef2ee] sm:h-[520px]" aria-label="Peta wilayah kecamatan, desa, dan wisata Kota Batu" />
-      <div className="absolute right-3 top-3 z-[1000] flex gap-1 rounded-full bg-white p-1 text-xs font-semibold shadow-md">
+    <div className="relative isolate overflow-hidden rounded-3xl border border-line bg-white">
+      <div ref={el} className="h-[460px] w-full bg-[#f2efe9] sm:h-[560px]" aria-label="Peta jalan Kota Batu dengan batas kecamatan, desa, dan tempat wisata" />
+      <div className="absolute right-3 top-3 z-10 flex gap-1 rounded-full bg-white p-1 text-xs font-semibold shadow-md">
         {(["semua", "wisata", "villa"] as const).map((k) => (
           <button
             key={k}
@@ -180,11 +220,11 @@ export function AreaMap({ villas }: { villas: MapVilla[] }) {
           </button>
         ))}
       </div>
-      <div className="absolute bottom-6 left-3 z-[1000] hidden rounded-2xl bg-white/95 p-3 text-xs shadow-md sm:block">
-        {(Object.keys(PALETTE) as Props["area"][]).map((a) => (
+      <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded-2xl bg-white/95 p-3 text-xs shadow-md sm:block">
+        {(Object.keys(LINE) as Props["area"][]).map((a) => (
           <p key={a} className="flex items-center gap-2 py-0.5 font-semibold">
-            <span className="h-3 w-4 rounded" style={{ background: PALETTE[a].fills[0], border: `1.5px solid ${PALETTE[a].line}` }} />
-            Kec. {a[0].toUpperCase() + a.slice(1)}
+            <span className="h-0 w-5 rounded" style={{ borderTop: `3px solid ${LINE[a].line}` }} />
+            {LINE[a].label}
           </p>
         ))}
         <div className="mt-1.5 border-t border-line pt-1.5">

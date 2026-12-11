@@ -66,10 +66,18 @@ a.btn {
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-/* Peta beranda: dasar peta dibuat pudar agar warna wilayah tetap lembut. */
-.map-soft-tiles { filter: grayscale(0.85) brightness(1.06) contrast(0.9); opacity: 0.85; }
-.map-label {
-  display: inline-block;
-  white-space: nowrap;
-  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 6px #fff;
+/* Peta beranda (MapLibre) */
+.map-poi { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.map-poi-dot { width: 18px; height: 18px; border-radius: 9999px; border: 3px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .35); flex-shrink: 0; }
+.map-poi-name {
+  font-size: 12px; font-weight: 700; white-space: nowrap;
+  text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 6px #fff;
 }
+.map-price {
+  background: #fff; color: var(--color-ink, #111); font-size: 12px; font-weight: 800;
+  padding: 4px 8px; border-radius: 9999px; border: 1px solid rgb(0 0 0 / .1);
+  box-shadow: 0 2px 6px rgb(0 0 0 / .2); white-space: nowrap; cursor: pointer; min-height: 0; min-width: 0; line-height: 1.2;
+}
+.map-price:hover { background: var(--color-ink, #111); color: #fff; }
+.maplibregl-popup-content { border-radius: 14px; padding: 12px 14px; font-size: 13px; }
+.map-zoomed-out .map-poi-name { display: none; }
