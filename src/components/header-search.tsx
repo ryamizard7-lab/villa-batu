@@ -186,7 +186,7 @@ export function HeaderSearch() {
           >
             <span className="relative flex min-w-0 flex-1">
             {!q && (
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center truncate text-sm text-muted sm:left-4 sm:text-[15px]" aria-hidden>
+              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center truncate text-sm text-[#9aa5a0] sm:left-4 sm:text-[15px]" aria-hidden>
                 <span className="sm:hidden">Cari villa</span>
                 <span className="hidden sm:inline">Cari villa &amp; fasilitas</span>
               </span>
