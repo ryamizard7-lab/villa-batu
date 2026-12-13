@@ -39,7 +39,11 @@ const LABEL: Record<string, string> = {
   new: "Baru",
   in_progress: "Diproses",
   done: "Selesai",
+  flagged: "Perlu dicek",
+  hidden: "Disembunyikan",
 };
+
+export const statusLabel = (s: string) => LABEL[s] ?? s;
 
 export function Badge({ s }: { s: string }) {
   return <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", TONE[s] ?? "bg-surface text-muted")}>{LABEL[s] ?? s}</span>;

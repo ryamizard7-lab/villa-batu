@@ -1,17 +1,20 @@
-import Link from "next/link";
+import { DashNav } from "./dash-nav";
 import { Logo } from "./logo";
+import { NotificationBell } from "./notification-bell";
 
-export type NavItem = { href: string; label: string };
+export type NavItem = { href: string; label: string; count?: number };
 
 export function DashShell({
   nav,
   title,
   userLabel,
+  userId,
   children,
 }: {
   nav: NavItem[];
   title: string;
   userLabel: string;
+  userId: string;
   children: React.ReactNode;
 }) {
   return (
@@ -24,18 +27,13 @@ export function DashShell({
           </div>
           <div className="flex items-center gap-3 text-sm">
             <span className="hidden max-w-48 truncate text-muted sm:inline">{userLabel}</span>
+            <NotificationBell userId={userId} />
             <form action="/auth/keluar" method="post">
               <button className="rounded-full border border-line px-4 py-2 font-semibold hover:bg-surface">Keluar</button>
             </form>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-2 text-sm font-semibold sm:px-6">
-          {nav.map((n) => (
-            <Link key={n.href} href={n.href} className="shrink-0 rounded-full px-4 py-2 hover:bg-surface">
-              {n.label}
-            </Link>
-          ))}
-        </nav>
+        <DashNav nav={nav} />
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">{children}</main>
     </div>

@@ -4,6 +4,11 @@ import { requireUser } from "@/lib/auth";
 import { VillaForm } from "./villa-form";
 import { PhotoManager } from "./photo-manager";
 import { NearbyManager } from "./nearby-manager";
+import { DocumentUpload, ResubmitButton } from "./resubmit";
+
+const FIELD: Record<string, string> = {
+  name: "nama villa", address: "alamat", latitude: "titik peta", longitude: "titik peta", wa_number: "nomor WA", cover_photo_id: "foto sampul",
+};
 
 export const metadata = { title: "Edit villa" };
 
@@ -40,10 +45,24 @@ export default async function EditVillaPage({ params, searchParams }: PageProps<
       {typeof pesan === "string" && (
         <p className="rounded-card bg-brand-50 p-4 font-semibold text-brand-900" role="status">{pesan}</p>
       )}
+      {villa.status === "submitted" && (
+        <div className="rounded-card bg-accent-50 p-4 text-sm text-accent-700">
+          <b>Menunggu ACC admin.</b>{" "}
+          {(photos ?? []).length < 3 ? `Tambahkan ${3 - (photos ?? []).length} foto lagi supaya bisa disetujui.` : "Data sudah cukup. Kamu masih bisa mengubah isian selama menunggu."}
+        </div>
+      )}
+      {villa.status === "rejected" && (
+        <div className="space-y-3 rounded-card bg-red-50 p-4 text-sm text-red-800">
+          <p><b>Perlu diperbaiki.</b> {villa.rejection_reason ?? "Hubungi admin untuk alasannya."}</p>
+          <p>Perbaiki datanya, tekan Simpan, unggah dokumen baru bila diminta, lalu ajukan ulang.</p>
+          <DocumentUpload villaId={id} userId={villa.owner_id} relation={villa.relation} />
+          <ResubmitButton villaId={id} />
+        </div>
+      )}
       {(pending ?? []).length > 0 && (
         <div className="rounded-card bg-accent-50 p-4 text-sm text-accent-700">
           Ada perubahan yang menunggu persetujuan admin:{" "}
-          {(pending ?? []).map((p) => Object.keys(p.changes as object).join(", ")).join("; ")}
+          {[...new Set((pending ?? []).flatMap((p) => Object.keys(p.changes as object).map((k) => FIELD[k] ?? k)))].join(", ")}.
         </div>
       )}
       <PhotoManager villaId={id} photos={photos ?? []} maxPhotos={maxPhotos} isAdmin={profile.role === "admin"} />

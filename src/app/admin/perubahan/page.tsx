@@ -1,3 +1,5 @@
+import Image from "next/image";
+import { photoUrl } from "@/lib/format";
 import { Card } from "@/components/dash-shell";
 import { requireAdmin } from "@/lib/auth";
 import { decideChange } from "../actions";
@@ -14,6 +16,11 @@ const LABEL: Record<string, string> = {
   cover_photo_id: "Foto sampul",
 };
 
+function Photo({ path }: { path?: string }) {
+  if (!path) return <>foto sudah dihapus</>;
+  return <Image src={photoUrl(path)} alt="" width={160} height={120} className="h-28 w-40 rounded-lg object-cover" quality={70} />;
+}
+
 export default async function Changes({ searchParams }: PageProps<"/admin/perubahan">) {
   const { supabase } = await requireAdmin();
   const { pesan } = await searchParams;
@@ -22,6 +29,10 @@ export default async function Changes({ searchParams }: PageProps<"/admin/peruba
     .select("id, villa_id, changes, created_at, villas(name, address, latitude, longitude, villa_contacts(wa_number))")
     .eq("status", "pending")
     .order("created_at");
+
+  const vids = [...new Set((data ?? []).map((c) => c.villa_id))];
+  const { data: ph } = vids.length ? await supabase.from("villa_photos").select("id, villa_id, storage_path, is_cover").in("villa_id", vids) : { data: [] };
+  const photos = ph ?? [];
 
   return (
     <div>
@@ -41,8 +52,8 @@ export default async function Changes({ searchParams }: PageProps<"/admin/peruba
                   {Object.entries(c.changes as Record<string, unknown>).map(([k, val]) => (
                     <tr key={k} className="border-t border-line">
                       <td className="py-2 font-semibold">{LABEL[k] ?? k}</td>
-                      <td className="py-2 text-muted">{k === "cover_photo_id" ? "foto lama" : String(cur[k] ?? "—")}</td>
-                      <td className="py-2">{k === "cover_photo_id" ? "foto baru dipilih" : String(val ?? "—")}</td>
+                      <td className="py-2 text-muted">{k === "cover_photo_id" ? <Photo path={photos.find((p) => p.villa_id === c.villa_id && p.is_cover)?.storage_path} /> : String(cur[k] ?? "—")}</td>
+                      <td className="py-2">{k === "cover_photo_id" ? <Photo path={photos.find((p) => p.id === val)?.storage_path} /> : String(val ?? "—")}</td>
                     </tr>
                   ))}
                 </tbody>

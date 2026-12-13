@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { BadgeCheck, BedDouble, Bath, CalendarClock, FileCheck2, Flag, Info, MapPin, MessageSquareText, ShieldCheck, Star, Users } from "lucide-react";
+import { BadgeCheck, BedDouble, Bath, CalendarClock, FileCheck2, Flag, Info, MapPin, ShieldCheck, Star, Users } from "lucide-react";
 import { Gallery } from "@/components/gallery";
 import { BookingPanel } from "@/components/booking-panel";
 import { FacilityIcon } from "@/components/facility-icon";
 import { TrackOnMount } from "@/components/track-on-mount";
 import { SectionTabs } from "@/components/section-tabs";
+import { VillaReviews } from "@/components/villa-reviews";
 import { NearbyPlaces } from "@/components/nearby-places";
 import { getVillaBySlug } from "@/lib/villas";
 import { areaLabel, daysAgo, photoUrl, rupiah, startingPrice } from "@/lib/format";
@@ -17,7 +18,7 @@ const TABS = [
   { id: "fasilitas", label: "Fasilitas" },
   { id: "lokasi", label: "Lokasi" },
   { id: "kebijakan", label: "Kebijakan" },
-  { id: "review", label: "Review" },
+  { id: "review", label: "Ulasan" },
 ];
 
 export const revalidate = 30; // perubahan kalender tampil ≤ 1 menit (FR-07)
@@ -42,7 +43,7 @@ export default async function VillaDetailPage({ params, searchParams }: PageProp
   const sp = await searchParams;
   const data = await getVillaBySlug(slug);
   if (!data) notFound();
-  const { villa, photos, facilities, customFacilities, specials, booked, nearby } = data;
+  const { villa, photos, facilities, customFacilities, specials, booked, nearby, reviews } = data;
 
   const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
   const calAge = daysAgo(villa.calendar_confirmed_at);
@@ -224,14 +225,8 @@ export default async function VillaDetailPage({ params, searchParams }: PageProp
           </section>
 
           <section id="review" className="scroll-mt-36">
-            <h2 className="mb-3 text-xl font-bold">Review</h2>
-            <div className="flex flex-col items-center rounded-card border border-dashed border-line px-6 py-10 text-center">
-              <MessageSquareText className="mb-3 h-10 w-10 text-brand-600" />
-              <p className="text-lg font-bold">Segera hadir</p>
-              <p className="mt-1 max-w-sm text-sm text-muted">
-                Ulasan dari tamu yang sudah menginap akan tampil di sini. Fitur ini sedang kami siapkan.
-              </p>
-            </div>
+            <h2 className="mb-3 text-xl font-bold">Ulasan</h2>
+            <VillaReviews reviews={reviews} avg={villa.rating_avg} count={villa.rating_count} />
           </section>
         </div>
 

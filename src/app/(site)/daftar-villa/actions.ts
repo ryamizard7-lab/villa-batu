@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { cleanFacilities } from "@/lib/custom-facilities";
+import { inBatu, normalizeWa } from "@/lib/wa";
 
 export type RegistrationInput = {
   name: string;
@@ -25,96 +26,84 @@ export type RegistrationInput = {
   wa_number: string;
   relation: "owner" | "manager";
   rules: string;
+  nik: string;
+  bank_account_name: string;
+  nib_number: string;
+  package_id: string;
+  agree: boolean;
 };
 
 const AREAS = ["batu", "bumiaji", "junrejo"];
 
 function int(v: string, min = 0) {
-  const n = Number(String(v).replace(/[^\d]/g, ""));
-  return Number.isFinite(n) && String(v).trim() !== "" && n >= min ? Math.round(n) : null;
-}
-function num(v: string) {
-  const n = Number(v);
-  return v.trim() !== "" && Number.isFinite(n) ? n : null;
-}
-function normalizeWa(v: string) {
-  let d = v.replace(/\D/g, "");
-  if (d.startsWith("0")) d = "62" + d.slice(1);
-  if (d.startsWith("8")) d = "62" + d;
-  return /^62\d{8,13}$/.test(d) ? d : null;
-}
-function slugify(s: string) {
-  return s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 60);
+  const s = String(v).replace(/[^\d]/g, "");
+  const n = Number(s);
+  return s !== "" && n >= min && n < 1_000_000_000 ? n : null;
 }
 
-/** Simpan pengajuan villa baru (status "submitted", menunggu ACC admin). */
-export async function submitRegistration(input: RegistrationInput): Promise<{ id?: string; error?: string }> {
-  const { supabase, user } = await requireUser("/daftar-villa");
+const ERR: Record<string, string> = {
+  email_unverified: "Email akunmu belum diverifikasi. Cek kotak masuk email dulu ya.",
+  invalid_name: "Nama villa 3 sampai 80 huruf.",
+  invalid_wa: "Nomor WhatsApp tidak valid. Contoh: 081234567890.",
+  invalid_nik: "NIK harus 16 angka sesuai KTP.",
+  invalid_bank: "Isi nama pemilik rekening.",
+  invalid_location: "Pilih titik villa di peta Kota Batu.",
+  invalid_capacity: "Isi kapasitas tamu.",
+  invalid_price: "Isi harga sewa.",
+  terms_required: "Setujui Syarat & Ketentuan dan Kebijakan Privasi.",
+  already_submitted: "Kamu masih punya pengajuan yang menunggu ACC. Tunggu hasilnya dulu ya.",
+  package_full: "Jumlah villa di paketmu sudah penuh. Hubungi admin untuk ganti paket.",
+  document_missing: "Dokumen belum lengkap atau gagal terunggah. Unggah ulang lalu kirim lagi.",
+  // Sengaja umum, supaya pelaku tidak tahu data mana yang diblokir (FR-15).
+  blocked: "Pengajuan tidak bisa diproses. Hubungi admin untuk bantuan.",
+};
 
-  const name = input.name.trim().slice(0, 100);
-  if (name.length < 3) return { error: "Nama villa minimal 3 huruf." };
+/** Simpan pengajuan villa baru (menunggu ACC). Dokumen sudah diunggah lebih dulu oleh browser. */
+export async function submitRegistration(input: RegistrationInput, documents: { type: string; path: string }[]): Promise<{ id?: string; error?: string }> {
+  const { supabase } = await requireUser("/daftar-villa");
   if (!AREAS.includes(input.area)) return { error: "Pilih kecamatan villa." };
-  const capacity = int(input.capacity, 1);
-  if (!capacity) return { error: "Isi kapasitas tamu." };
-  const mode = (["nightly", "hourly", "both"] as const).includes(input.rental_mode) ? input.rental_mode : "nightly";
-  const weekday = int(input.price_weekday, 1);
-  const hourly = int(input.price_hourly, 1);
-  if (mode !== "hourly" && !weekday) return { error: "Isi harga per malam (hari biasa)." };
-  if (mode !== "nightly" && !hourly) return { error: "Isi harga per jam." };
-  const wa = normalizeWa(input.wa_number);
-  if (!wa) return { error: "Nomor WhatsApp tidak valid. Contoh: 081234567890." };
+  const mode = (["nightly", "hourly", "both"] as const).find((m) => m === input.rental_mode) ?? "nightly";
   const custom = cleanFacilities(input.custom_facilities);
   if ("error" in custom) return custom;
-  const lat = num(input.latitude);
-  const lng = num(input.longitude);
-  if ((lat !== null || lng !== null) && !(lat !== null && lng !== null && lat > -8.1 && lat < -7.6 && lng > 112.3 && lng < 112.8)) {
-    return { error: "Titik lokasi harus berada di sekitar Kota Batu." };
-  }
+  const lat = Number(input.latitude);
+  const lng = Number(input.longitude);
+  if (!input.latitude || !input.longitude || !inBatu(lat, lng)) return { error: ERR.invalid_location };
+  const wa = normalizeWa(input.wa_number);
+  if (!wa) return { error: ERR.invalid_wa };
 
-  // Batasi pengajuan beruntun.
-  const { count } = await supabase.from("villas").select("id", { count: "exact", head: true }).eq("owner_id", user.id).eq("status", "submitted");
-  if ((count ?? 0) >= 3) return { error: "Kamu masih punya 3 pengajuan yang menunggu ACC. Tunggu dulu ya." };
-
-  let slug = slugify(name) || "villa";
-  const { data: clash } = await supabase.from("villas").select("id").eq("slug", slug).maybeSingle();
-  if (clash) slug = `${slug}-${crypto.randomUUID().slice(0, 4)}`;
-
-  const { data: villa, error } = await supabase
-    .from("villas")
-    .insert({
-      owner_id: user.id,
-      name,
-      slug,
+  const { data, error } = await supabase.rpc("submit_villa", {
+    p: {
+      name: input.name.trim(),
       area: input.area,
-      village: input.village.trim().slice(0, 80) || null,
-      address: input.address.trim().slice(0, 300) || null,
+      village: input.village,
+      address: input.address,
       latitude: lat,
       longitude: lng,
-      description: input.description.trim().slice(0, 3000) || null,
-      rules: input.rules.trim().slice(0, 2000) || null,
+      description: input.description,
+      rules: input.rules,
       rental_mode: mode,
-      capacity,
-      bedrooms: int(input.bedrooms, 1) ?? 1,
-      bathrooms: int(input.bathrooms, 1) ?? 1,
-      price_weekday: mode === "hourly" ? null : weekday,
-      price_weekend: mode === "hourly" ? null : int(input.price_weekend, 1) ?? weekday,
-      price_hourly: mode === "nightly" ? null : hourly,
-      min_hours: mode === "nightly" ? null : int(input.min_hours, 1) ?? 3,
-      open_time: mode === "nightly" ? null : "08:00",
-      close_time: mode === "nightly" ? null : "22:00",
+      capacity: int(input.capacity, 1),
+      bedrooms: int(input.bedrooms) ?? 1,
+      bathrooms: int(input.bathrooms) ?? 1,
+      price_weekday: int(input.price_weekday, 1),
+      price_weekend: int(input.price_weekend, 1),
+      price_hourly: int(input.price_hourly, 1),
+      min_hours: Math.min(int(input.min_hours, 1) ?? 3, 24),
       relation: input.relation === "manager" ? "manager" : "owner",
-      status: "submitted",
-    })
-    .select("id")
-    .single();
-  if (error || !villa) return { error: "Gagal menyimpan pengajuan. Coba lagi." };
+      wa_number: wa,
+      nik: input.nik,
+      bank_account_name: input.bank_account_name,
+      nib_number: input.nib_number,
+      package_id: input.package_id,
+      agree: input.agree === true,
+      facilities: [...new Set(input.facilities)].filter(Number.isInteger).slice(0, 60),
+      custom_facilities: custom.names,
+      documents: documents.slice(0, 8).map((d) => ({ type: String(d.type), path: String(d.path) })),
+    },
+  });
+  if (error || !data) return { error: ERR[error?.message ?? ""] ?? "Gagal menyimpan pengajuan. Periksa lagi isiannya lalu coba lagi." };
 
-  await supabase.from("villa_contacts").upsert({ villa_id: villa.id, wa_number: wa });
-  const fac = [...new Set(input.facilities)].filter((n) => Number.isInteger(n)).slice(0, 40);
-  if (fac.length) await supabase.from("villa_facilities").insert(fac.map((facility_id) => ({ villa_id: villa.id, facility_id })));
-  if (custom.names.length) await supabase.from("villa_custom_facilities").insert(custom.names.map((name, i) => ({ villa_id: villa.id, name, sort_order: i })));
-
-  revalidatePath("/owner");
+  revalidatePath("/owner", "layout");
   revalidatePath("/admin", "layout");
-  return { id: villa.id };
+  return { id: data as string };
 }

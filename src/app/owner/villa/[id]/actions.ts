@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { cleanFacilities } from "@/lib/custom-facilities";
 import { fetchNearbyFromOSM } from "@/lib/nearby";
+import { inBatu, normalizeWa } from "@/lib/wa";
 
 export type SaveState = { ok?: string; error?: string } | undefined;
 
@@ -17,14 +18,6 @@ const str = (v: FormDataEntryValue | null) => {
   const s = String(v ?? "").trim();
   return s || null;
 };
-function normalizeWa(v: string | null) {
-  if (!v) return null;
-  let d = v.replace(/\D/g, "");
-  if (d.startsWith("0")) d = "62" + d.slice(1);
-  if (d.startsWith("8")) d = "62" + d;
-  return /^62\d{8,13}$/.test(d) ? d : "invalid";
-}
-
 /**
  * Simpan perubahan villa. Perubahan sensitif (nama, alamat/titik peta, nomor WA)
  * dari owner masuk antrian tinjauan admin (FR-06, FR-15); admin langsung tersimpan.
@@ -35,7 +28,7 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
 
   const { data: current } = await supabase
     .from("villas")
-    .select("id, name, address, latitude, longitude, owner_id")
+    .select("id, name, address, latitude, longitude, owner_id, status")
     .eq("id", villaId)
     .maybeSingle();
   if (!current) return { error: "Villa tidak ditemukan." };
@@ -72,21 +65,37 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
     ical_url: str(form.get("ical_url")),
   };
 
-  const wa = normalizeWa(str(form.get("wa_number")));
-  if (wa === "invalid") return { error: "Nomor WhatsApp tidak valid. Contoh: 081234567890" };
+  const waRaw = str(form.get("wa_number"));
+  const wa = normalizeWa(waRaw);
+  if (waRaw && !wa) return { error: "Nomor WhatsApp tidak valid. Contoh: 081234567890" };
   const sensitive: Record<string, unknown> = {};
   const name = str(form.get("name"));
   const address = str(form.get("address"));
   const lat = form.get("latitude") ? Number(form.get("latitude")) : null;
   const lng = form.get("longitude") ? Number(form.get("longitude")) : null;
-  if (name && name !== current.name) sensitive.name = name;
+  if (!name || name.length < 3 || name.length > 80) return { error: "Nama villa 3 sampai 80 huruf." };
+  if ((lat === null) !== (lng === null) || (lat !== null && lng !== null && !inBatu(lat, lng))) return { error: "Titik peta harus di sekitar Kota Batu." };
+  if (name !== current.name) sensitive.name = name;
   if (address !== current.address) sensitive.address = address;
   if (lat !== current.latitude) sensitive.latitude = lat;
   if (lng !== current.longitude) sensitive.longitude = lng;
   if (wa && wa !== contact?.wa_number) sensitive.wa_number = wa;
+  if (direct.ical_url && !/^https:\/\//i.test(direct.ical_url)) return { error: "Link kalender harus diawali https://" };
 
-  const { error } = await supabase.from("villas").update(direct).eq("id", villaId);
-  if (error) return { error: "Gagal menyimpan. " + (error.message.includes("Tidak diizinkan") ? "Akses ditolak." : "") };
+  // Sebelum di-ACC semua data diperiksa admin, jadi owner boleh langsung mengubahnya.
+  const directSensitive = isAdmin || current.status === "submitted" || current.status === "rejected";
+  const { wa_number, ...villaFields } = sensitive;
+
+  const { data: saved, error } = await supabase
+    .from("villas")
+    .update(directSensitive ? { ...direct, ...villaFields } : direct)
+    .eq("id", villaId)
+    .select("id");
+  if (error || !saved?.length) return { error: "Gagal menyimpan. Periksa isian lalu coba lagi." };
+  if (directSensitive && wa_number) {
+    const r = await supabase.from("villa_contacts").upsert({ villa_id: villaId, wa_number: wa_number as string, updated_at: new Date().toISOString() });
+    if (r.error) return { error: "Nomor WA gagal disimpan. Coba lagi." };
+  }
 
   // Fasilitas: ganti seluruh set
   const fac = form.getAll("facility").map(Number).filter(Boolean);
@@ -99,16 +108,19 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
   if (del.error || ins?.error) return { error: "Fasilitas tambahan gagal disimpan. Coba simpan lagi." };
 
   let note = "Perubahan tersimpan.";
-  if (Object.keys(sensitive).length) {
-    if (isAdmin) {
-      const { wa_number, ...villaFields } = sensitive;
-      if (Object.keys(villaFields).length) await supabase.from("villas").update(villaFields).eq("id", villaId);
-      if (wa_number) await supabase.from("villa_contacts").upsert({ villa_id: villaId, wa_number: wa_number as string, updated_at: new Date().toISOString() });
-      await supabase.from("admin_activity_log").insert({ admin_id: profile.id, action: "ubah_villa_sensitif", target_table: "villas", target_id: villaId, new_value: sensitive });
-    } else {
-      await supabase.from("villa_pending_changes").insert({ villa_id: villaId, requested_by: profile.id, changes: sensitive });
-      note = "Perubahan tersimpan. Nama, alamat, atau nomor WA menunggu persetujuan admin; villa tetap tayang dengan data lama.";
+  if (isAdmin && Object.keys(sensitive).length) {
+    await supabase.from("admin_activity_log").insert({ admin_id: profile.id, action: "ubah_villa_sensitif", target_table: "villas", target_id: villaId, new_value: sensitive });
+  }
+  if (!directSensitive && Object.keys(sensitive).length) {
+    // Jangan kirim ulang usulan yang sama bila owner menekan Simpan beberapa kali.
+    const { data: waiting } = await supabase.from("villa_pending_changes").select("changes").eq("villa_id", villaId).eq("status", "pending").order("created_at");
+    const asked = Object.assign({}, ...(waiting ?? []).map((w) => w.changes)) as Record<string, unknown>;
+    const fresh = Object.fromEntries(Object.entries(sensitive).filter(([k, val]) => asked[k] !== val));
+    if (Object.keys(fresh).length) {
+      const r = await supabase.from("villa_pending_changes").insert({ villa_id: villaId, requested_by: profile.id, changes: fresh });
+      if (r.error) return { error: "Data lain tersimpan, tapi usulan ganti nama/alamat/WA gagal dikirim. Coba simpan lagi." };
     }
+    note = "Perubahan tersimpan. Nama, alamat, titik peta, atau nomor WA menunggu persetujuan admin; villa tetap tayang dengan data lama.";
   }
   revalidatePath(`/owner/villa/${villaId}`);
   revalidatePath("/owner");
@@ -116,23 +128,45 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
   return { ok: note };
 }
 
-export async function deletePhoto(villaId: string, photoId: string, path: string) {
-  const { supabase } = await requireUser();
-  await supabase.from("villa_photos").delete().eq("id", photoId).eq("villa_id", villaId);
-  if (!path.startsWith("http")) await supabase.storage.from("villa-photos").remove([path]);
+const DRAFT = ["submitted", "rejected"];
+
+export async function deletePhoto(villaId: string, photoId: string): Promise<string | null> {
+  const { supabase, profile } = await requireUser();
+  const [{ data: villa }, { data: photos }] = await Promise.all([
+    supabase.from("villas").select("status").eq("id", villaId).maybeSingle(),
+    supabase.from("villa_photos").select("id, storage_path, is_cover, sort_order").eq("villa_id", villaId).order("sort_order"),
+  ]);
+  const photo = photos?.find((p) => p.id === photoId);
+  if (!villa || !photo) return "Foto tidak ditemukan.";
+  const locked = profile.role !== "admin" && !DRAFT.includes(villa.status);
+  if (locked && photos!.length <= 3) return "Villa yang tayang butuh minimal 3 foto. Tambah foto baru dulu.";
+  if (locked && photo.is_cover) return "Ini foto sampul. Pilih sampul lain dulu, lalu hapus foto ini setelah disetujui admin.";
+  const { error } = await supabase.from("villa_photos").delete().eq("id", photoId).eq("villa_id", villaId);
+  if (error) return "Gagal menghapus foto.";
+  if (!photo.storage_path.startsWith("http")) await supabase.storage.from("villa-photos").remove([photo.storage_path]);
+  const next = photos!.find((p) => p.id !== photoId);
+  if (photo.is_cover && next) await supabase.from("villa_photos").update({ is_cover: true }).eq("id", next.id);
   revalidatePath(`/owner/villa/${villaId}`);
+  revalidatePath("/villa/[slug]", "page");
+  return null;
 }
 
-export async function setCover(villaId: string, photoId: string) {
+export async function setCover(villaId: string, photoId: string): Promise<string> {
   const { supabase, profile } = await requireUser();
-  if (profile.role === "admin") {
-    await supabase.from("villa_photos").update({ is_cover: false }).eq("villa_id", villaId);
-    await supabase.from("villa_photos").update({ is_cover: true }).eq("id", photoId);
-  } else {
-    await supabase.from("villa_pending_changes").insert({ villa_id: villaId, requested_by: profile.id, changes: { cover_photo_id: photoId } });
+  const { data: villa } = await supabase.from("villas").select("status").eq("id", villaId).maybeSingle();
+  if (!villa) return "Villa tidak ditemukan.";
+  if (profile.role === "admin" || DRAFT.includes(villa.status)) {
+    await supabase.from("villa_photos").update({ is_cover: false }).eq("villa_id", villaId).eq("is_cover", true);
+    const { error } = await supabase.from("villa_photos").update({ is_cover: true }).eq("id", photoId).eq("villa_id", villaId);
+    revalidatePath(`/owner/villa/${villaId}`);
+    revalidatePath("/villa/[slug]", "page");
+    return error ? "Gagal mengganti sampul." : "Foto sampul diganti.";
   }
+  const { data: waiting } = await supabase.from("villa_pending_changes").select("changes").eq("villa_id", villaId).eq("status", "pending");
+  if ((waiting ?? []).some((w) => (w.changes as Record<string, unknown>).cover_photo_id === photoId)) return "Foto ini sudah diajukan jadi sampul. Tunggu admin ya.";
+  const { error } = await supabase.from("villa_pending_changes").insert({ villa_id: villaId, requested_by: profile.id, changes: { cover_photo_id: photoId } });
   revalidatePath(`/owner/villa/${villaId}`);
-  return profile.role === "admin" ? "Foto sampul diganti." : "Ganti foto sampul menunggu persetujuan admin.";
+  return error ? "Gagal mengirim usulan." : "Ganti foto sampul menunggu persetujuan admin.";
 }
 
 // ------------------------------------------------- Tempat terdekat (lokasi)

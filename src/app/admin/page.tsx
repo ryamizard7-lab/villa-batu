@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Card, Stat } from "@/components/dash-shell";
 import { requireAdmin } from "@/lib/auth";
 import { addDays, todayWIB } from "@/lib/format";
-import { fmtTs, PageTitle } from "./ui";
+import { fmtTs, PageTitle, statusLabel } from "./ui";
 
 export default async function AdminHome() {
   const { supabase } = await requireAdmin();
@@ -39,7 +39,7 @@ export default async function AdminHome() {
             {rows.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>
-                  <b>{r.profiles?.full_name ?? r.profiles?.email}</b> · {r.status} · habis {fmtTs(r.ends_at)}
+                  <b>{r.profiles?.full_name ?? r.profiles?.email}</b> · {statusLabel(r.status)} · habis {fmtTs(r.ends_at)}
                 </span>
                 <Link href="/admin/langganan" className="text-brand-700 underline">Kelola</Link>
               </li>

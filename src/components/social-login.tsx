@@ -60,9 +60,11 @@ export function SocialLogin({ next = "/", verb = "Masuk" }: { next?: string; ver
       <button type="button" onClick={() => go("google")} className={btn}>
         <GoogleLogo /> {verb} dengan Google
       </button>
-      <button type="button" onClick={() => go("facebook")} className={btn}>
-        <FacebookLogo /> {verb} dengan Facebook
-      </button>
+      {enabled?.facebook && (
+        <button type="button" onClick={() => go("facebook")} className={btn}>
+          <FacebookLogo /> {verb} dengan Facebook
+        </button>
+      )}
       {msg && <p className="rounded-xl bg-accent-50 p-3 text-sm text-accent-700" role="status">{msg}</p>}
     </div>
   );

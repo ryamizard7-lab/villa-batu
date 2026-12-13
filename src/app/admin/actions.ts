@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
-import { addDays, todayWIB } from "@/lib/format";
+import { normalizeWa } from "@/lib/wa";
 
 type Db = Awaited<ReturnType<typeof requireAdmin>>["supabase"];
 
@@ -31,14 +31,6 @@ async function log(db: Db, adminId: string, action: string, table: string, id: s
   });
 }
 
-function normalizeWa(v: string | null) {
-  if (!v) return null;
-  let d = v.replace(/\D/g, "");
-  if (d.startsWith("0")) d = "62" + d.slice(1);
-  if (d.startsWith("8")) d = "62" + d;
-  return /^62\d{8,13}$/.test(d) ? d : null;
-}
-
 function slugify(s: string) {
   return s
     .toLowerCase()
@@ -63,47 +55,60 @@ export async function saveChecklist(villaId: string, form: FormData) {
   back("/admin/acc", error ? "Gagal menyimpan checklist." : "Checklist tersimpan.");
 }
 
+/** Semua syarat dicek di database (approve_villa): checklist, foto, WA, titik peta, rekening, duplikat, paket. */
 export async function approveVilla(villaId: string, form: FormData) {
+  const { supabase } = await requireAdmin();
+  const { data, error } = await supabase.rpc("approve_villa", {
+    p_villa: villaId,
+    p_package: str(form.get("package_id")),
+    p_distinct: form.get("distinct") === "on",
+  });
+  if (error) back("/admin/acc", "Belum bisa di-ACC: " + error.message);
+  back("/admin/acc", data === "live" ? "Villa di-ACC dan tayang." : "Villa di-ACC, tapi langganan owner sudah habis. Villa tampil setelah langganan diperpanjang.");
+}
+
+/** Data yang dicocokkan admin saat verifikasi: nama rekening dan NIB. */
+export async function saveVerification(villaId: string, form: FormData) {
   const { supabase, user } = await requireAdmin();
-  const { data: v } = await supabase.from("villas").select("id, name, owner_id, status, nib_number").eq("id", villaId).single();
-  if (!v) back("/admin/acc", "Villa tidak ditemukan.");
-  const { data: cl } = await supabase.from("approval_checklists").select("*").eq("villa_id", villaId).maybeSingle();
-  if (!cl || CHECKS.some((k) => !cl[k])) back("/admin/acc", `Checklist ${v.name} belum lengkap.`);
+  const from = form.get("from") === "villa" ? "/admin/villa" : "/admin/acc";
+  const { data: v } = await supabase.from("villas").select("owner_id, nib_number, nib_verified_at").eq("id", villaId).single();
+  if (!v) back(from, "Villa tidak ditemukan.");
+  const bank = str(form.get("bank_account_name"))?.slice(0, 80) ?? null;
+  const nib = str(form.get("nib_number"))?.slice(0, 40) ?? null;
+  const ok = form.get("nib_ok") === "on" && !!nib;
+  const a = await supabase.from("profiles").update({ bank_account_name: bank }).eq("id", v.owner_id);
+  const b = await supabase.from("villas").update({ nib_number: nib, nib_verified_at: ok ? (nib === v.nib_number && v.nib_verified_at) || new Date().toISOString() : null }).eq("id", villaId);
+  if (!a.error && !b.error) await log(supabase, user.id, "verifikasi_data", "villas", villaId, null, { bank, nib_ok: ok });
+  back(from, a.error || b.error ? "Gagal menyimpan." : "Data verifikasi tersimpan.");
+}
 
-  const now = new Date().toISOString();
-  const { error } = await supabase
-    .from("villas")
-    .update({
-      status: "published",
-      approved_at: now,
-      approved_by: user.id,
-      rejection_reason: null,
-      nib_deadline: v.nib_number ? null : addDays(todayWIB(), 90), // FR-16
-    })
-    .eq("id", villaId);
-  if (error) back("/admin/acc", "Gagal ACC: " + error.message);
+const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 
-  // Peran owner + badge terverifikasi.
-  const { data: owner } = await supabase.from("profiles").select("role, verified_at").eq("id", v.owner_id).single();
-  await supabase
-    .from("profiles")
-    .update({ role: owner?.role === "admin" ? "admin" : "owner", verified_at: owner?.verified_at ?? now, verified_by: user.id })
-    .eq("id", v.owner_id);
-
-  // Langganan: mulai trial bila belum ada / masih pending (FR-09).
-  const { data: sub } = await supabase.from("subscriptions").select("id, status").eq("user_id", v.owner_id).maybeSingle();
-  if (!sub || sub.status === "pending") {
-    const packageId = str(form.get("package_id"));
-    const { data: pkg } = await supabase.from("packages").select("id, trial_days").eq("id", packageId ?? "").maybeSingle();
-    if (pkg) {
-      const ends = new Date(Date.now() + pkg.trial_days * 86400000).toISOString();
-      await supabase
-        .from("subscriptions")
-        .upsert({ user_id: v.owner_id, package_id: pkg.id, status: "trial", starts_at: now, ends_at: ends }, { onConflict: "user_id" });
-    }
+/** Blokir NIK, email, dan WA owner sekaligus, lalu turunkan semua villanya (FR-15). */
+export async function blockOwner(villaId: string, from: string, form: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const path = from === "laporan" ? "/admin/laporan" : "/admin/acc";
+  const { data: v } = await supabase.from("villas").select("owner_id, profiles!villas_owner_id_fkey(nik, email, phone_wa, role)").eq("id", villaId).single();
+  if (!v) back(path, "Villa tidak ditemukan.");
+  const p = v.profiles as unknown as { nik: string | null; email: string | null; phone_wa: string | null; role: string };
+  if (p.role === "admin") back(path, "Akun admin tidak bisa diblokir.");
+  const { data: villas } = await supabase.from("villas").select("id, villa_contacts(wa_number)").eq("owner_id", v.owner_id);
+  const was = new Set<string>();
+  if (normalizeWa(p.phone_wa)) was.add(normalizeWa(p.phone_wa)!);
+  for (const x of villas ?? []) for (const c of [x.villa_contacts].flat() as ({ wa_number: string } | null)[]) if (c) was.add(c.wa_number);
+  const reason = str(form.get("reason")) ?? "Terindikasi penipuan";
+  const rows = [
+    ...(p.nik ? [{ type: "nik", value_hash: hash(p.nik) }] : []),
+    ...(p.email ? [{ type: "email", value_hash: hash(p.email.toLowerCase()) }] : []),
+    ...[...was].map((w) => ({ type: "wa", value_hash: hash(w) })),
+  ].map((r) => ({ ...r, reason, created_by: user.id }));
+  for (const r of rows) {
+    const { error } = await supabase.from("blocklist").insert(r);
+    if (error && error.code !== "23505") back(path, "Gagal memblokir. Coba lagi.");
   }
-  await log(supabase, user.id, "acc_villa", "villas", villaId, { status: v.status }, { status: "published" });
-  back("/admin/acc", `${v.name} di-ACC dan tayang.`);
+  const { error } = await supabase.from("villas").update({ status: "rejected", rejection_reason: "Pengajuan tidak bisa diproses. Hubungi admin." }).eq("owner_id", v.owner_id);
+  await log(supabase, user.id, "blokir_owner", "profiles", v.owner_id, null, { reason });
+  back(path, error ? "Data diblokir, tapi villa gagal diturunkan." : "Owner diblokir dan semua villanya diturunkan.");
 }
 
 export async function rejectVilla(villaId: string, form: FormData) {
@@ -128,10 +133,19 @@ export async function createVillaForOwner(form: FormData) {
   if (!email || !name || !area || !capacity) back("/admin/villa/baru", "Email owner, nama, area, dan kapasitas wajib diisi.");
   if (!wa) back("/admin/villa/baru", "Nomor WA tidak valid.");
 
-  const { data: owner } = await supabase.from("profiles").select("id").ilike("email", email).maybeSingle();
+  const weekday = int(form.get("price_weekday"));
+  const hourly = int(form.get("price_hourly"));
+  if (!["nightly", "hourly", "both"].includes(mode)) back("/admin/villa/baru", "Cara sewa tidak valid.");
+  if ((mode !== "hourly" && !weekday) || (mode !== "nightly" && !hourly)) back("/admin/villa/baru", "Isi harga sesuai cara sewanya.");
+
+  const { data: owner } = await supabase.from("profiles").select("id, bank_account_name, subscriptions(packages(name, max_villas))").eq("email", email).maybeSingle();
   if (!owner) back("/admin/villa/baru", "Email belum terdaftar. Minta owner daftar dulu di /daftar.");
 
-  let slug = slugify(name);
+  const pk = ([owner.subscriptions].flat()[0] as unknown as { packages: { name: string; max_villas: number } } | undefined)?.packages;
+  const { count } = await supabase.from("villas").select("id", { count: "exact", head: true }).eq("owner_id", owner.id).neq("status", "rejected");
+  if (pk && (count ?? 0) >= pk.max_villas) back("/admin/villa/baru", `Paket ${pk.name} milik owner ini sudah penuh (${pk.max_villas} villa). Ganti paketnya dulu.`);
+
+  let slug = slugify(name) || "villa";
   const { data: clash } = await supabase.from("villas").select("id").eq("slug", slug).maybeSingle();
   if (clash) slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
 
@@ -144,8 +158,8 @@ export async function createVillaForOwner(form: FormData) {
       area,
       rental_mode: mode,
       capacity,
-      price_weekday: mode === "hourly" ? null : int(form.get("price_weekday")) ?? 0,
-      price_hourly: mode === "nightly" ? null : int(form.get("price_hourly")) ?? 0,
+      price_weekday: mode === "hourly" ? null : weekday,
+      price_hourly: mode === "nightly" ? null : hourly,
       min_hours: mode === "nightly" ? null : 3,
       open_time: mode === "nightly" ? null : "08:00",
       close_time: mode === "nightly" ? null : "22:00",
@@ -155,10 +169,12 @@ export async function createVillaForOwner(form: FormData) {
     .select("id")
     .single();
   if (error || !villa) back("/admin/villa/baru", "Gagal membuat villa: " + (error?.message ?? ""));
-  await supabase.from("villa_contacts").upsert({ villa_id: villa.id, wa_number: wa });
+  const contact = await supabase.from("villa_contacts").upsert({ villa_id: villa.id, wa_number: wa });
+  const bank = str(form.get("bank_account_name"));
+  if (bank && !owner.bank_account_name) await supabase.from("profiles").update({ bank_account_name: bank.slice(0, 80) }).eq("id", owner.id);
   await log(supabase, user.id, "buat_villa_atas_nama", "villas", villa.id, null, { owner: email, name });
   revalidatePath("/admin", "layout");
-  redirect(`/owner/villa/${villa.id}`);
+  redirect(`/owner/villa/${villa.id}?pesan=${encodeURIComponent(contact.error ? "Villa dibuat, tapi nomor WA gagal tersimpan. Isi lagi di bawah." : "Villa dibuat. Lengkapi titik peta, foto, dan detailnya.")}`);
 }
 
 // ---------------------------------------------------- Perubahan menunggu (FR-15)
@@ -175,10 +191,16 @@ export async function decideChange(changeId: string, approve: boolean) {
       const { error } = await supabase.from("villas").update(villaPatch).eq("id", ch.villa_id);
       if (error) back("/admin/perubahan", "Gagal menerapkan: " + error.message);
     }
-    if (typeof c.wa_number === "string") await supabase.from("villa_contacts").upsert({ villa_id: ch.villa_id, wa_number: c.wa_number });
+    if (typeof c.wa_number === "string") {
+      const { error } = await supabase.from("villa_contacts").upsert({ villa_id: ch.villa_id, wa_number: c.wa_number, updated_at: new Date().toISOString() });
+      if (error) back("/admin/perubahan", "Nomor WA gagal diterapkan. Coba lagi.");
+    }
     if (typeof c.cover_photo_id === "string") {
-      await supabase.from("villa_photos").update({ is_cover: false }).eq("villa_id", ch.villa_id);
-      await supabase.from("villa_photos").update({ is_cover: true }).eq("id", c.cover_photo_id);
+      const { data: ph } = await supabase.from("villa_photos").select("id").eq("id", c.cover_photo_id).eq("villa_id", ch.villa_id).maybeSingle();
+      if (!ph) back("/admin/perubahan", "Foto yang diusulkan sudah dihapus owner. Tolak perubahan ini.");
+      await supabase.from("villa_photos").update({ is_cover: false }).eq("villa_id", ch.villa_id).eq("is_cover", true);
+      const { error } = await supabase.from("villa_photos").update({ is_cover: true }).eq("id", ph.id);
+      if (error) back("/admin/perubahan", "Foto sampul gagal diterapkan. Coba lagi.");
     }
   }
   await supabase
@@ -260,10 +282,20 @@ export async function takeDownVilla(villaId: string, form: FormData) {
 export async function setVillaStatus(villaId: string, form: FormData) {
   const { supabase, user } = await requireAdmin();
   const status = String(form.get("status"));
-  if (!["published", "inactive", "under_review", "rejected", "submitted"].includes(status)) back("/admin/villa", "Status tidak valid.");
+  if (!["published", "inactive"].includes(status)) back("/admin/villa", "Status tidak valid.");
+  const { data: v } = await supabase.from("villas").select("status, approved_at").eq("id", villaId).single();
+  if (!v?.approved_at) back("/admin/villa", "Villa ini belum pernah di-ACC. Proses lewat Antrean ACC.");
   const { error } = await supabase.from("villas").update({ status, ...(status === "published" ? { rejection_reason: null } : {}) }).eq("id", villaId);
-  if (!error) await log(supabase, user.id, "status_villa", "villas", villaId, null, { status });
+  if (!error) await log(supabase, user.id, "status_villa", "villas", villaId, { status: v.status }, { status });
   back("/admin/villa", error ? "Gagal mengubah status." : "Status villa diubah.");
+}
+
+// ------------------------------------------------------------ Ulasan (FR-18)
+
+export async function moderateReview(id: string, show: boolean) {
+  const { supabase } = await requireAdmin();
+  const { error } = await supabase.rpc("moderate_review", { p_id: id, p_show: show });
+  back("/admin/ulasan", error ? "Gagal mengubah ulasan." : show ? "Ulasan ditayangkan." : "Ulasan disembunyikan.");
 }
 
 // ------------------------------------------------------------ Blokir (FR-14)
@@ -272,10 +304,10 @@ export async function addBlock(form: FormData) {
   const { supabase, user } = await requireAdmin();
   const type = String(form.get("type"));
   const raw = str(form.get("value"));
-  if (!["nik", "wa", "email", "bank_account"].includes(type) || !raw) back("/admin/blokir", "Jenis dan nilai wajib diisi.");
-  const norm = type === "email" ? raw.toLowerCase() : type === "wa" ? normalizeWa(raw) ?? raw.replace(/\D/g, "") : raw.replace(/\D/g, "");
-  const hash = createHash("sha256").update(norm).digest("hex");
-  const { error } = await supabase.from("blocklist").insert({ type, value_hash: hash, reason: str(form.get("reason")), created_by: user.id });
+  if (!["nik", "wa", "email"].includes(type) || !raw) back("/admin/blokir", "Jenis dan nilai wajib diisi.");
+  const norm = type === "email" ? raw.toLowerCase() : type === "wa" ? normalizeWa(raw) : raw.replace(/\D/g, "");
+  if (!norm || (type === "nik" && norm.length !== 16)) back("/admin/blokir", "Nilai tidak valid. NIK 16 angka, WA seperti 081234567890.");
+  const { error } = await supabase.from("blocklist").insert({ type, value_hash: hash(norm), reason: str(form.get("reason")), created_by: user.id });
   back("/admin/blokir", error ? (error.code === "23505" ? "Sudah ada di daftar blokir." : "Gagal menambah.") : "Ditambahkan ke daftar blokir.");
 }
 

@@ -6,15 +6,17 @@ import { addDays, daysAgo, formatDateID, todayWIB } from "@/lib/format";
 import { siteConfig } from "@/config/site";
 import { confirmCalendar } from "./actions";
 import { VillaActiveToggle } from "./villa-active-toggle";
+import { ResubmitButton } from "./villa/[id]/resubmit";
 
 export const metadata = { title: "Dashboard owner" };
 
 const STATUS: Record<string, [string, string]> = {
+  // rejected juga dipakai saat admin menurunkan villa
   submitted: ["Menunggu ACC", "bg-accent-100 text-accent-700"],
   published: ["Tayang", "bg-brand-100 text-brand-800"],
   under_review: ["Tayang · perubahan ditinjau", "bg-brand-100 text-brand-800"],
   inactive: ["Nonaktif", "bg-line text-muted"],
-  rejected: ["Ditolak", "bg-red-100 text-red-700"],
+  rejected: ["Perlu diperbaiki", "bg-red-100 text-red-700"],
 };
 
 type Daily = { villa_id: string; day: string; views: number; unique_visitors: number; wa_clicks: number; forms: number };
@@ -25,7 +27,7 @@ function sum(rows: Daily[], from: string) {
   const unique = r.reduce((s, x) => s + x.unique_visitors, 0);
   const wa = r.reduce((s, x) => s + x.wa_clicks, 0);
   const forms = r.reduce((s, x) => s + x.forms, 0);
-  return { views, unique, wa, forms, ctr: views ? ((wa + forms) / views) * 100 : 0 };
+  return { views, unique, wa, forms, ctr: views ? (forms / views) * 100 : 0 };
 }
 
 export default async function OwnerHome({ searchParams }: PageProps<"/owner">) {
@@ -75,6 +77,8 @@ export default async function OwnerHome({ searchParams }: PageProps<"/owner">) {
 
   const pkg = (sub?.packages as unknown as { name: string; price_monthly: number } | null) ?? null;
   const daysLeft = sub?.ends_at ? Math.ceil((Date.parse(sub.ends_at) - Date.parse(today + "T00:00:00+07:00")) / 86_400_000) : null;
+  // Sama dengan syarat tayang di database.
+  const live = !!sub?.ends_at && ["trial", "active"].includes(sub.status) && Date.parse(sub.ends_at) > new Date().getTime();
   const pendingSet = new Set((pending ?? []).map((p) => p.villa_id));
 
   if (profile.role === "user" && !ids.length) {
@@ -123,7 +127,10 @@ export default async function OwnerHome({ searchParams }: PageProps<"/owner">) {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">Ringkasan</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-extrabold">Ringkasan</h1>
+          <Link href="/daftar-villa" className="rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold hover:bg-surface">+ Tambah villa</Link>
+        </div>
         <div className="flex rounded-full border border-line bg-white p-1 text-sm font-semibold">
           {[7, 30].map((p) => (
             <Link key={p} href={`/owner?periode=${p}`} className={`rounded-full px-4 py-1.5 ${period === p ? "bg-brand-600 text-white" : ""}`}>
@@ -136,9 +143,9 @@ export default async function OwnerHome({ searchParams }: PageProps<"/owner">) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Dilihat" value={cur.views} hint={delta(cur.views, prev.views)} />
         <Stat label="Pengunjung unik" value={cur.unique} />
-        <Stat label="Klik WhatsApp" value={cur.wa} />
+        <Stat label="Chat WhatsApp dibuka" value={cur.wa} />
         <Stat label="Form booking terkirim" value={cur.forms} hint={delta(cur.forms, prev.forms)} />
-        <Stat label="CTR kontak" value={`${cur.ctr.toFixed(1)}%`} hint="(klik WA + form) ÷ dilihat" />
+        <Stat label="CTR kontak" value={`${cur.ctr.toFixed(1)}%`} hint="form ÷ dilihat" />
       </div>
       <p className="text-xs text-muted">
         Cara hitung: satu pengunjung dihitung maks. 1 view per 30 menit per villa; bot dan kunjunganmu sendiri saat login
@@ -186,10 +193,13 @@ export default async function OwnerHome({ searchParams }: PageProps<"/owner">) {
                     <Link href={`/owner/villa/${v.id}`} className="rounded-full border border-line px-4 py-2 hover:bg-surface">
                       Edit villa
                     </Link>
-                    <form action={confirmCalendar.bind(null, v.id)}>
-                      <button className="rounded-full border border-line px-4 py-2 hover:bg-surface">Kalender masih benar</button>
-                    </form>
-                    {v.status !== "submitted" && (
+                    {v.status === "published" && (
+                      <form action={confirmCalendar.bind(null, v.id)}>
+                        <button className="rounded-full border border-line px-4 py-2 hover:bg-surface">Kalender masih benar</button>
+                      </form>
+                    )}
+                    {v.status === "rejected" && <ResubmitButton villaId={v.id} />}
+                    {["published", "under_review"].includes(v.status) && live && (
                       <Link href={`/villa/${v.slug}`} target="_blank" className="rounded-full px-4 py-2 text-brand-700 underline">
                         Lihat halaman
                       </Link>

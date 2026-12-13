@@ -17,7 +17,7 @@ export default async function Blocklist({ searchParams }: PageProps<"/admin/blok
       <Flash pesan={pesan} />
       <Card title="Tambah">
         <form action={addBlock} className="flex flex-wrap gap-2">
-          <select name="type" className={input}>{Object.entries(TYPE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          <select name="type" className={input}>{Object.entries(TYPE).filter(([k]) => k !== "bank_account").map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           <input name="value" required placeholder="Nilai" className={input} />
           <input name="reason" placeholder="Alasan" className={`${input} min-w-48 flex-1`} />
           <button className={btn}>Blokir</button>

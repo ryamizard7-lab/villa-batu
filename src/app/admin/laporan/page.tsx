@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Card } from "@/components/dash-shell";
 import { requireAdmin } from "@/lib/auth";
-import { takeDownVilla, updateReport } from "../actions";
+import { ConfirmButton } from "@/components/confirm-button";
+import { blockOwner, takeDownVilla, updateReport } from "../actions";
 import { Badge, btnDanger, btnGhost, fmtTs, Flash, input, PageTitle } from "../ui";
 
 export const metadata = { title: "Laporan" };
@@ -24,6 +25,14 @@ export default async function Reports({ searchParams }: PageProps<"/admin/lapora
     .limit(100);
   q = typeof status === "string" && status ? q.eq("status", status) : q.neq("status", "done");
   const { data } = await q;
+  // Bukti disimpan di folder dengan id laporan.
+  const evidence = new Map<string, string[]>();
+  await Promise.all((data ?? []).map(async (r) => {
+    const { data: files } = await supabase.storage.from("report-evidence").list(r.id, { limit: 5 });
+    if (!files?.length) return;
+    const { data: urls } = await supabase.storage.from("report-evidence").createSignedUrls(files.map((f) => `${r.id}/${f.name}`), 600);
+    evidence.set(r.id, (urls ?? []).map((u) => u.signedUrl).filter(Boolean) as string[]);
+  }));
 
   return (
     <div>
@@ -37,6 +46,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/lapora
           <option value="done">Selesai</option>
         </select>
         <button className={btnGhost}>Filter</button>
+        <a href="/admin/laporan/csv" className={btnGhost}>Unduh CSV</a>
       </form>
       {(data ?? []).length === 0 && <Card><p className="text-sm text-muted">Tidak ada laporan.</p></Card>}
       <div className="space-y-4">
@@ -52,7 +62,10 @@ export default async function Reports({ searchParams }: PageProps<"/admin/lapora
                 Villa: {v ? <Link className="text-brand-700 underline" href={`/villa/${v.slug}`}>{v.name}</Link> : "—"} {v && <Badge s={v.status} />}
               </p>
               <p className="mt-2 whitespace-pre-line text-sm">{r.description}</p>
-              <p className="mt-2 text-xs text-muted">Kontak pelapor: {r.contact ?? "—"} · Bukti: {r.evidence_paths?.length ?? 0} file</p>
+              <p className="mt-2 flex flex-wrap gap-x-3 text-xs text-muted">
+                <span>Kontak pelapor: {r.contact ?? "—"}</span>
+                {evidence.get(r.id)?.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer" className="text-brand-700 underline">Bukti {i + 1}</a>) ?? <span>Tanpa bukti gambar</span>}
+              </p>
               <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4">
                 <form action={updateReport.bind(null, r.id)} className="flex flex-1 flex-wrap items-end gap-2">
                   <select name="status" defaultValue={r.status} className={input}>
@@ -65,6 +78,11 @@ export default async function Reports({ searchParams }: PageProps<"/admin/lapora
                   <form action={takeDownVilla.bind(null, r.villa_id)} className="flex gap-2">
                     <input name="reason" placeholder="Alasan diturunkan" className={input} />
                     <button className={btnDanger}>Turunkan villa</button>
+                  </form>
+                )}
+                {r.villa_id && (
+                  <form action={blockOwner.bind(null, r.villa_id, "laporan")}>
+                    <ConfirmButton className={btnDanger} message="Blokir owner villa ini? Semua villanya diturunkan dan ia tidak bisa mengajukan lagi.">Blokir owner</ConfirmButton>
                   </form>
                 )}
               </div>

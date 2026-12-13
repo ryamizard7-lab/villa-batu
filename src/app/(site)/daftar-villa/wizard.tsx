@@ -1,38 +1,69 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { Check, ChevronLeft, ChevronRight, FileUp, Loader2, LocateFixed } from "lucide-react";
+import Link from "next/link";
+import dynamic from "next/dynamic";
+import { useEffect, useState, useTransition } from "react";
+import { Check, ChevronLeft, ChevronRight, FileUp, Loader2 } from "lucide-react";
 import { CustomFacilities } from "@/components/custom-facilities";
 import { RentalModeSwitches } from "@/components/rental-mode-switches";
 import { siteConfig } from "@/config/site";
-import { cn } from "@/lib/format";
+import { cn, rupiah } from "@/lib/format";
+import { normalizeWa } from "@/lib/wa";
 import { createClient } from "@/lib/supabase/client";
 import type { Facility } from "@/lib/types";
 import { submitRegistration, type RegistrationInput } from "./actions";
 
+const LocationPicker = dynamic(() => import("@/components/location-picker").then((m) => m.LocationPicker), {
+  ssr: false,
+  loading: () => <div className="h-72 animate-pulse rounded-2xl bg-surface" />,
+});
+
+export type PackageOption = { id: string; name: string; price_monthly: number; max_villas: number; max_photos: number; trial_days: number };
+
+const DRAFT = "daftar-villa";
+const MIME: Record<string, string> = { pdf: "application/pdf", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif" };
 const STEPS = ["Data villa", "Lokasi", "Harga & kapasitas", "Fasilitas", "Kontak & dokumen", "Cek & kirim"];
 
-const DOCS = [
-  { type: "ktp", label: "Foto KTP", hint: "Wajib · untuk mencocokkan nama pemilik" },
+type Doc = { type: string; label: string; hint: string };
+const docsFor = (relation: string): Doc[] => [
+  { type: "ktp", label: "Foto KTP", hint: "Wajib · tulisan terbaca jelas" },
   { type: "selfie_ktp", label: "Selfie dengan KTP", hint: "Wajib · wajah dan KTP terlihat jelas" },
-  { type: "ownership", label: "Bukti kepemilikan / izin kelola", hint: "SHM, PBB, atau surat kuasa pengelola" },
-] as const;
+  relation === "manager"
+    ? { type: "power_of_attorney", label: "Surat kuasa dari pemilik", hint: "Wajib untuk pengelola" }
+    : { type: "ownership", label: "Bukti kepemilikan", hint: "Wajib · SHM, PBB, atau perjanjian sewa" },
+];
 
 const EMPTY: RegistrationInput = {
   name: "", area: "", village: "", address: "", latitude: "", longitude: "", description: "",
   rental_mode: "nightly", capacity: "", bedrooms: "", bathrooms: "", price_weekday: "", price_weekend: "",
   price_hourly: "", min_hours: "3", facilities: [], custom_facilities: [], wa_number: "", relation: "owner", rules: "",
+  nik: "", bank_account_name: "", nib_number: "", package_id: "", agree: false,
 };
 
-export function RegistrationWizard({ facilities, userId }: { facilities: Facility[]; userId: string }) {
+export function RegistrationWizard({ facilities, userId, packages }: { facilities: Facility[]; userId: string; packages: PackageOption[] }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
-  const [d, setD] = useState<RegistrationInput>(EMPTY);
+  const [d, setD] = useState<RegistrationInput>({ ...EMPTY, package_id: packages[0]?.id ?? "" });
+  const [uploaded, setUploaded] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<Record<string, File | null>>({});
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [pending, start] = useTransition();
+
+  const docs = docsFor(d.relation);
+
+  // Isian tidak hilang bila halaman termuat ulang. NIK dan persetujuan sengaja tidak disimpan.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(DRAFT) ?? "null");
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage hanya ada di browser
+      if (saved) setD((p) => ({ ...p, ...saved, nik: "", agree: false }));
+    } catch {}
+  }, []);
+  useEffect(() => {
+    if (d.name) sessionStorage.setItem(DRAFT, JSON.stringify({ ...d, nik: "", agree: false }));
+  }, [d]);
 
   const set = <K extends keyof RegistrationInput>(k: K, v: RegistrationInput[K]) => setD((p) => ({ ...p, [k]: v }));
   const input = "mt-1 w-full rounded-xl border border-line px-3 py-3 text-base outline-none focus:border-brand-600";
@@ -40,16 +71,24 @@ export function RegistrationWizard({ facilities, userId }: { facilities: Facilit
 
   function check(s: number): string | null {
     if (s === 0 && d.name.trim().length < 3) return "Isi nama villa (minimal 3 huruf).";
-    if (s === 1 && !d.area) return "Pilih kecamatan villa.";
+    if (s === 1) {
+      if (!d.area) return "Pilih kecamatan villa.";
+      if (d.address.trim().length < 5) return "Isi alamat lengkap villa.";
+      if (!d.latitude || !d.longitude) return "Pilih titik villa di peta.";
+    }
     if (s === 2) {
       if (!d.capacity) return "Isi kapasitas tamu.";
       if (d.rental_mode !== "hourly" && !d.price_weekday) return "Isi harga per malam.";
       if (d.rental_mode !== "nightly" && !d.price_hourly) return "Isi harga per jam.";
     }
     if (s === 4) {
-      if (!/^(\+?62|0)?8\d{7,12}$/.test(d.wa_number.replace(/[\s-]/g, ""))) return "Nomor WhatsApp tidak valid. Contoh: 081234567890.";
-      if (!files.ktp || !files.selfie_ktp) return "Unggah foto KTP dan selfie dengan KTP.";
+      if (!normalizeWa(d.wa_number)) return "Nomor WhatsApp tidak valid. Contoh: 081234567890.";
+      if (!/^\d{16}$/.test(d.nik)) return "NIK harus 16 angka sesuai KTP.";
+      if (d.bank_account_name.trim().length < 3) return "Isi nama pemilik rekening.";
+      const missing = docs.find((x) => !files[x.type]);
+      if (missing) return `Unggah ${missing.label.toLowerCase()}.`;
     }
+    if (s === 5 && !d.agree) return "Setujui Syarat & Ketentuan dan Kebijakan Privasi dulu.";
     return null;
   }
 
@@ -62,18 +101,8 @@ export function RegistrationWizard({ facilities, userId }: { facilities: Facilit
     }
   }
 
-  function locate() {
-    navigator.geolocation?.getCurrentPosition(
-      (p) => {
-        set("latitude", p.coords.latitude.toFixed(6));
-        set("longitude", p.coords.longitude.toFixed(6));
-      },
-      () => setError("Lokasi tidak bisa diambil. Isi manual atau lewati, tim kami akan membantu."),
-    );
-  }
-
   function submit() {
-    for (let s = 0; s < 5; s++) {
+    for (let s = 0; s < STEPS.length; s++) {
       const e = check(s);
       if (e) {
         setError(e);
@@ -83,26 +112,34 @@ export function RegistrationWizard({ facilities, userId }: { facilities: Facilit
     }
     setError(null);
     start(async () => {
+      // Dokumen diunggah dulu; pengajuan baru tersimpan bila semuanya berhasil.
+      const sb = createClient();
+      const sent = { ...uploaded };
+      for (const doc of docs) {
+        const f = files[doc.type]!;
+        if (sent[doc.type]) continue;
+        setStatus(`Mengunggah ${doc.label.toLowerCase()}…`);
+        const ext = (f.name.split(".").pop() ?? "").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+        const path = `${userId}/${doc.type}-${crypto.randomUUID()}.${ext}`;
+        const up = await sb.storage.from("verification-docs").upload(path, f, { contentType: f.type || MIME[ext] || "image/jpeg" });
+        if (up.error) {
+          setUploaded(sent);
+          setError(`${doc.label} gagal diunggah. Pakai JPG, PNG, atau PDF lalu coba lagi.`);
+          setStatus(null);
+          return;
+        }
+        sent[doc.type] = path;
+      }
+      setUploaded(sent);
       setStatus("Menyimpan data villa…");
-      const res = await submitRegistration(d);
+      const res = await submitRegistration(d, docs.map((x) => ({ type: x.type, path: sent[x.type] })));
       if (!res.id) {
         setError(res.error ?? "Gagal menyimpan.");
         setStatus(null);
         return;
       }
-      setStatus("Mengunggah dokumen…");
-      const sb = createClient();
-      for (const doc of DOCS) {
-        const f = files[doc.type];
-        if (!f) continue;
-        const ext = (f.name.split(".").pop() ?? "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-        const path = `${userId}/${res.id}-${doc.type}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
-        const up = await sb.storage.from("verification-docs").upload(path, f, { contentType: f.type || undefined });
-        if (!up.error) {
-          await sb.from("verification_documents").insert({ user_id: userId, villa_id: res.id, type: doc.type, storage_path: path });
-        }
-      }
-      router.push(`/owner/villa/${res.id}?pesan=${encodeURIComponent("Pengajuan terkirim! Sekarang tambahkan foto villa agar cepat di-ACC.")}`);
+      sessionStorage.removeItem(DRAFT);
+      router.push(`/owner/villa/${res.id}?pesan=${encodeURIComponent("Pengajuan terkirim! Sekarang tambahkan minimal 3 foto villa supaya bisa di-ACC.")}`);
     });
   }
 
@@ -115,7 +152,7 @@ export function RegistrationWizard({ facilities, userId }: { facilities: Facilit
             <button
               type="button"
               disabled={i > step}
-              onClick={() => setStep(i)}
+              onClick={() => { setError(null); setStep(i); }}
               className={cn(
                 "flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold",
                 i === step ? "bg-brand-600 text-white" : i < step ? "bg-brand-50 text-brand-800" : "bg-surface text-muted",
@@ -141,7 +178,7 @@ export function RegistrationWizard({ facilities, userId }: { facilities: Facilit
           <>
             <label className={lbl}>
               Nama villa
-              <input className={input} value={d.name} onChange={(e) => set("name", e.target.value)} placeholder="Contoh: Villa Kebun Apel Bumiaji" maxLength={100} />
+              <input className={input} value={d.name} onChange={(e) => set("name", e.target.value)} placeholder="Contoh: Villa Kebun Apel Bumiaji" maxLength={80} />
             </label>
             <label className={lbl}>
               Deskripsi singkat
@@ -182,15 +219,8 @@ export function RegistrationWizard({ facilities, userId }: { facilities: Facilit
               <span className="mt-1 block text-xs font-normal text-muted">Alamat lengkap hanya dilihat admin. Tamu melihat desa dan titik perkiraan.</span>
             </label>
             <div>
-              <p className={lbl}>Titik lokasi (opsional)</p>
-              <p className="mb-2 text-xs text-muted">Kalau kamu sedang di villa, tekan tombol di bawah. Bisa juga diisi tim kami saat survei.</p>
-              <button type="button" onClick={locate} className="inline-flex items-center gap-2 rounded-full border border-ink px-4 py-2 text-sm font-semibold">
-                <LocateFixed className="h-4 w-4" /> Pakai lokasi saya sekarang
-              </button>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <input className={input} value={d.latitude} onChange={(e) => set("latitude", e.target.value)} placeholder="Latitude (-7.8…)" inputMode="decimal" />
-                <input className={input} value={d.longitude} onChange={(e) => set("longitude", e.target.value)} placeholder="Longitude (112.5…)" inputMode="decimal" />
-              </div>
+              <p className={cn(lbl, "mb-2")}>Titik villa di peta</p>
+              <LocationPicker lat={d.latitude} lng={d.longitude} onChange={(latitude, longitude) => setD((p) => ({ ...p, latitude, longitude }))} />
             </div>
           </>
         )}
@@ -259,10 +289,25 @@ export function RegistrationWizard({ facilities, userId }: { facilities: Facilit
               <input className={input} inputMode="tel" value={d.wa_number} onChange={(e) => set("wa_number", e.target.value)} placeholder="081234567890" />
               <span className="mt-1 block text-xs font-normal text-muted">Tidak ditampilkan di halaman. Tamu baru melihatnya setelah mengisi form booking.</span>
             </label>
+            <label className={lbl}>
+              NIK (sesuai KTP)
+              <input className={input} inputMode="numeric" autoComplete="off" maxLength={16} value={d.nik} onChange={(e) => set("nik", e.target.value.replace(/\D/g, ""))} placeholder="16 angka" />
+              <span className="mt-1 block text-xs font-normal text-muted">Hanya dilihat admin untuk verifikasi.</span>
+            </label>
+            <label className={lbl}>
+              Nama pemilik rekening
+              <input className={input} value={d.bank_account_name} onChange={(e) => set("bank_account_name", e.target.value)} placeholder="Nama di rekening tempat tamu transfer" maxLength={80} />
+              <span className="mt-1 block text-xs font-normal text-muted">Ditampilkan ke tamu supaya mereka tidak salah transfer. Nomor rekening tidak kami minta.</span>
+            </label>
+            <label className={lbl}>
+              NIB (opsional)
+              <input className={input} value={d.nib_number} onChange={(e) => set("nib_number", e.target.value)} placeholder="Kosongkan bila belum punya" maxLength={40} />
+              <span className="mt-1 block text-xs font-normal text-muted">Tidak wajib. Kalau diisi dan cocok, villamu mendapat tanda &ldquo;Berizin&rdquo;.</span>
+            </label>
             <div className="space-y-3">
               <p className={lbl}>Dokumen verifikasi</p>
-              <p className="-mt-2 text-xs text-muted">Hanya bisa dibuka admin. Foto KTP & selfie dihapus 30 hari setelah verifikasi.</p>
-              {DOCS.map((doc) => (
+              <p className="-mt-2 text-xs text-muted">Hanya bisa dibuka admin. Foto KTP & selfie dihapus 30 hari setelah villa disetujui.</p>
+              {docs.map((doc) => (
                 <label key={doc.type} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-line p-4 hover:border-brand-600">
                   <FileUp className="h-6 w-6 shrink-0 text-brand-600" />
                   <span className="min-w-0 flex-1">
@@ -280,7 +325,9 @@ export function RegistrationWizard({ facilities, userId }: { facilities: Facilit
                         setError("Ukuran file maksimal 8 MB.");
                         return;
                       }
+                      setError(null);
                       setFiles((p) => ({ ...p, [doc.type]: f }));
+                      setUploaded((p) => ({ ...p, [doc.type]: "" }));
                     }}
                   />
                 </label>
@@ -300,7 +347,9 @@ export function RegistrationWizard({ facilities, userId }: { facilities: Facilit
                 ["Harga", [d.rental_mode !== "hourly" && `Rp${Number(d.price_weekday || 0).toLocaleString("id-ID")}/malam`, d.rental_mode !== "nightly" && `Rp${Number(d.price_hourly || 0).toLocaleString("id-ID")}/jam`].filter(Boolean).join(" · ")],
                 ["Fasilitas", `${d.facilities.length + d.custom_facilities.length} dipilih`],
                 ["WhatsApp", d.wa_number],
-                ["Dokumen", DOCS.filter((x) => files[x.type]).map((x) => x.label).join(", ") || "-"],
+                ["Titik peta", `${d.latitude}, ${d.longitude}`],
+                ["Rekening a.n.", d.bank_account_name],
+                ["Dokumen", docs.filter((x) => files[x.type]).map((x) => x.label).join(", ") || "-"],
               ].map(([k, v]) => (
                 <div key={k} className="flex gap-4 px-4 py-3">
                   <dt className="w-24 shrink-0 text-muted">{k}</dt>
@@ -308,10 +357,34 @@ export function RegistrationWizard({ facilities, userId }: { facilities: Facilit
                 </div>
               ))}
             </dl>
+            {packages.length > 0 && (
+              <fieldset>
+                <legend className={lbl}>Pilih paket</legend>
+                <p className="text-xs text-muted">Gratis selama masa coba. Pembayaran setelahnya lewat transfer ke admin, bukan di web.</p>
+                <div className="mt-2 space-y-2">
+                  {packages.map((p) => (
+                    <button key={p.id} type="button" aria-pressed={d.package_id === p.id} onClick={() => set("package_id", p.id)} className={cn("flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm", d.package_id === p.id ? "border-brand-600 bg-brand-50" : "border-line")}>
+                      <span>
+                        <b>{p.name}</b>
+                        <span className="block text-xs text-muted">{p.max_villas} villa · {p.max_photos} foto per villa · coba gratis {p.trial_days} hari</span>
+                      </span>
+                      <span className="shrink-0 font-bold">{rupiah(p.price_monthly)}/bln</span>
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" checked={d.agree} onChange={(e) => set("agree", e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600" />
+              <span>
+                Data ini benar dan saya setuju dengan <Link href="/syarat" target="_blank" className="text-brand-700 underline">Syarat & Ketentuan</Link> serta{" "}
+                <Link href="/privasi" target="_blank" className="text-brand-700 underline">Kebijakan Privasi</Link>.
+              </span>
+            </label>
             <div className="rounded-2xl bg-brand-50 p-4 text-sm text-brand-900">
               <p className="font-bold">Setelah dikirim:</p>
               <ol className="mt-1 list-decimal space-y-0.5 pl-5">
-                <li>Kamu diarahkan ke halaman villa untuk menambah foto.</li>
+                <li>Kamu diarahkan ke halaman villa untuk menambah minimal 3 foto.</li>
                 <li>Admin memeriksa dokumen & lokasi (biasanya 1–2 hari kerja).</li>
                 <li>Villa tayang dan trial gratis dimulai.</li>
               </ol>

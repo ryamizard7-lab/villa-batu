@@ -51,6 +51,8 @@ export function OwnerCalendar({ villa, slots }: { villa: Villa; slots: Slot[] })
     start(async () => {
       const { error } = await fn();
       if (error) setErr("Gagal menyimpan. Coba lagi.");
+      // Mengubah kalender = kalender terbaru.
+      else await sb.from("villas").update({ calendar_confirmed_at: new Date().toISOString() }).eq("id", villa.id);
       router.refresh();
     });
   }
@@ -119,7 +121,7 @@ export function OwnerCalendar({ villa, slots }: { villa: Villa; slots: Slot[] })
               type="button"
               disabled={past || pending}
               onClick={() => {
-                if (hourly) {
+                if (hourly && !rangeMode) {
                   setSelected(d);
                   return;
                 }
@@ -139,31 +141,29 @@ export function OwnerCalendar({ villa, slots }: { villa: Villa; slots: Slot[] })
               aria-pressed={isFull}
             >
               {Number(d.slice(8))}
-              {isFull && <span className="text-[10px] font-normal">Terisi</span>}
+              {isFull && <span className="text-[10px] font-normal">{full.get(d)!.source === "ical" ? "iCal" : "Terisi"}</span>}
               {hasSlots && !isFull && <span className="text-[10px] text-accent-700">{partial.get(d)!.length} slot</span>}
             </button>
           );
         })}
       </div>
 
-      {!hourly && (
         <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
           <div className="flex rounded-full border border-line p-1 font-semibold">
             {([false, true] as const).map((m) => (
-              <button key={String(m)} type="button" onClick={() => { setRangeMode(m); setRangeStart(null); }} className={cn("rounded-full px-3 py-1.5", rangeMode === m && "bg-brand-600 text-white")}>
+              <button key={String(m)} type="button" onClick={() => { setRangeMode(m); setRangeStart(null); setSelected(null); }} className={cn("rounded-full px-3 py-1.5", rangeMode === m && "bg-brand-600 text-white")}>
                 {m ? "Rentang" : "Satu tanggal"}
               </button>
             ))}
           </div>
           <p className="text-muted">
             {!rangeMode
-              ? "Ketuk tanggal untuk menandai atau membatalkan terisi."
+              ? hourly ? "Ketuk tanggal untuk mengatur jam atau menandai seharian." : "Ketuk tanggal untuk menandai atau membatalkan terisi."
               : rangeStart
                 ? `Awal: ${formatDateID(rangeStart)}. Ketuk tanggal akhir untuk ${full.has(rangeStart) ? "membatalkan" : "menandai"} rentang.`
                 : "Ketuk tanggal awal rentang."}
           </p>
         </div>
-      )}
 
       {hourly && selected && (
         <div className="mt-5 space-y-3 rounded-xl bg-surface p-4">

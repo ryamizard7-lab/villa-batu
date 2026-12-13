@@ -2,6 +2,7 @@ import { Card } from "@/components/dash-shell";
 import { requireAdmin } from "@/lib/auth";
 import { siteConfig } from "@/config/site";
 import { createVillaForOwner } from "../../actions";
+import { ModeFields } from "./mode-fields";
 import { btn, Flash, PageTitle } from "../../ui";
 
 export const metadata = { title: "Buat villa atas nama owner" };
@@ -28,12 +29,12 @@ export default async function NewVilla({ searchParams }: PageProps<"/admin/villa
             <label className="block text-sm font-semibold">Hubungan
               <select name="relation" className={field}><option value="owner">Pemilik</option><option value="manager">Pengelola</option></select>
             </label>
-            <label className="block text-sm font-semibold">Mode sewa
-              <select name="rental_mode" className={field}><option value="nightly">Per malam</option><option value="hourly">Per jam</option><option value="both">Keduanya</option></select>
-            </label>
-            <label className="block text-sm font-semibold">Kapasitas<input name="capacity" type="number" min={1} required className={field} /></label>
-            <label className="block text-sm font-semibold">Harga weekday / malam<input name="price_weekday" type="number" min={0} className={field} /></label>
-            <label className="block text-sm font-semibold">Harga / jam<input name="price_hourly" type="number" min={0} className={field} /></label>
+            <label className="block text-sm font-semibold">Kapasitas (orang)<input name="capacity" type="number" min={1} required className={field} /></label>
+            <label className="block text-sm font-semibold">Nama pemilik rekening<input name="bank_account_name" maxLength={80} className={field} /></label>
+          </div>
+          <div>
+            <p className="mb-2 text-sm font-semibold">Cara sewa & harga</p>
+            <ModeFields />
           </div>
           <label className="block text-sm font-semibold">Nomor WA tujuan booking<input name="wa_number" required inputMode="tel" className={field} placeholder="081234567890" /></label>
           <button className={btn}>Buat & lanjut isi detail</button>

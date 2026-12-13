@@ -31,6 +31,10 @@ const ERRORS: Record<string, string> = {
   outside_hours: "Di luar jam operasional villa.",
 };
 
+function nowWIB() {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" }).format(new Date());
+}
+
 function hhmm(t: string | null | undefined, fallback: string) {
   return (t ?? fallback).slice(0, 5);
 }
@@ -46,7 +50,10 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
   const canHourly = villa.rental_mode !== "nightly";
   const [mode, setMode] = useState<"nightly" | "hourly">(canNightly ? "nightly" : "hourly");
 
-  const bookedNights = useMemo(() => new Set(booked.filter((b) => !b.start_time).map((b) => b.date)), [booked]);
+  const fullDays = useMemo(() => new Set(booked.filter((b) => !b.start_time).map((b) => b.date)), [booked]);
+  // Sewa per malam butuh sehari penuh, jadi tanggal yang sebagian jamnya terisi juga tidak bisa dipilih.
+  const anyBooked = useMemo(() => new Set(booked.map((b) => b.date)), [booked]);
+  const bookedNights = mode === "nightly" ? anyBooked : fullDays;
 
   const validInitial =
     initial.checkIn && initial.checkIn >= todayWIB() && !bookedNights.has(initial.checkIn) ? initial.checkIn : null;
@@ -71,6 +78,7 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
     [booked, start],
   );
   const overlaps = (a: string, b: string) => takenOnDay.some(([s, e]) => s < b && e > a);
+  const isPast = (h: string) => start === todayWIB() && h <= nowWIB();
 
   const rangeHasBooked =
     mode === "nightly" && start && end ? Array.from(bookedNights).some((d) => d >= start && d < end) : false;
@@ -87,6 +95,7 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
     }
     return null;
   }, [mode, start, end, rangeHasBooked, hours, villa, specials]);
+  const overMax = mode === "nightly" && start && end ? daysBetween(start, end) > 30 : false;
 
   function onDates(s: string | null, e: string | null) {
     setStart(s);
@@ -104,16 +113,16 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
     g >= 1 &&
     g <= villa.capacity &&
     (mode === "nightly"
-      ? Boolean(start && end && !rangeHasBooked)
-      : Boolean(start && hourStart && hourEnd && hours >= minHours && !overlaps(hourStart, hourEnd)));
+      ? Boolean(start && end && !rangeHasBooked && !overMax)
+      : Boolean(start && hourStart && hourEnd && hours >= minHours && !overlaps(hourStart, hourEnd) && !isPast(hourStart)));
 
-  function buildMessage() {
+  function buildMessage(code: string) {
     const nm = name.trim();
     const catatan = note.trim() || "-";
     if (mode === "nightly") {
-      return `Hai, kami menemukan villa ${villa.name} di ${siteConfig.name}. Kami ingin booking: check-in ${formatDateID(start!)}, check-out ${formatDateID(end!)}, perkiraan datang jam ${arrival}, ${g} orang, atas nama ${nm}. Catatan: ${catatan}. Apakah tersedia?`;
+      return `Hai, kami menemukan villa ${villa.name} di ${siteConfig.name}. Kami ingin booking: check-in ${formatDateID(start!)}, check-out ${formatDateID(end!)}, perkiraan datang jam ${arrival}, ${g} orang, atas nama ${nm}. Catatan: ${catatan}. Apakah tersedia? (Kode ${code})`;
     }
-    return `Hai, kami menemukan villa ${villa.name} di ${siteConfig.name}. Kami ingin booking per jam: tanggal ${formatDateID(start!)}, jam ${hourStart}–${hourEnd} (${hours} jam), ${g} orang, atas nama ${nm}. Catatan: ${catatan}. Apakah tersedia?`;
+    return `Hai, kami menemukan villa ${villa.name} di ${siteConfig.name}. Kami ingin booking per jam: tanggal ${formatDateID(start!)}, jam ${hourStart}–${hourEnd} (${hours} jam), ${g} orang, atas nama ${nm}. Catatan: ${catatan}. Apakah tersedia? (Kode ${code})`;
   }
 
   async function submit(e: React.FormEvent) {
@@ -124,7 +133,7 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
     track("klik_wa", villa.id);
     try {
       const { source, utm } = attribution();
-      const { data, error: rpcError } = await createClient().rpc("submit_booking", {
+      const { data: raw, error: rpcError } = await createClient().rpc("submit_booking", {
         p_villa: villa.id,
         p_mode: mode,
         p_check_in: start,
@@ -139,9 +148,9 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
         p_source: source,
         p_utm: utm,
       });
-      if (rpcError || !data) {
-        const code = rpcError?.message ?? "";
-        setError(ERRORS[code] ?? "Gagal mengirim. Periksa koneksi lalu coba lagi.");
+      const data = raw as { wa?: string; code?: string; error?: string } | null;
+      if (rpcError || !data?.wa) {
+        setError(ERRORS[data?.error ?? ""] ?? "Gagal mengirim. Periksa koneksi lalu coba lagi.");
         setBusy(false);
         return;
       }
@@ -150,7 +159,7 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
         window.fbq?.("track", "Lead");
       } catch {}
       track("buka_wa", villa.id);
-      const url = `https://wa.me/${data as string}?text=${encodeURIComponent(buildMessage())}`;
+      const url = `https://wa.me/${data.wa}?text=${encodeURIComponent(buildMessage(data.code ?? "-"))}`;
       window.location.href = url;
       setTimeout(() => setBusy(false), 3000);
     } catch {
@@ -226,6 +235,8 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
         )}
       </div>
 
+      {overMax && <p className="text-sm text-red-600">Maksimal 30 malam sekali pesan. Untuk lebih lama, tanyakan langsung ke owner.</p>}
+
       {mode === "hourly" && start && (
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm font-semibold">
@@ -233,7 +244,7 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
             <select value={hourStart} onChange={(e) => { setHourStart(e.target.value); setHourEnd(""); }} className={cn(inputCls, "mt-1")}>
               <option value="">Pilih</option>
               {hourList(open, close).slice(0, -1).map((h) => (
-                <option key={h} value={h} disabled={overlaps(h, `${String(Number(h.slice(0, 2)) + 1).padStart(2, "0")}:00`)}>
+                <option key={h} value={h} disabled={isPast(h) || overlaps(h, `${String(Number(h.slice(0, 2)) + 1).padStart(2, "0")}:00`)}>
                   {h}
                 </option>
               ))}

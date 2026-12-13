@@ -42,3 +42,5 @@ export type SpecialPrice = {
   label: string | null;
 };
 export type BookedSlot = { date: string; start_time: string | null; end_time: string | null };
+
+export type VillaReview = { id: string; display_name: string; rating: number; body: string | null; stay_date: string; owner_reply: string | null; submitted_at: string };

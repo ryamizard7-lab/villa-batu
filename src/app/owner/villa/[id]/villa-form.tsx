@@ -1,11 +1,17 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { startTransition, useActionState, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { CustomFacilities } from "@/components/custom-facilities";
 import { RentalModeSwitches } from "@/components/rental-mode-switches";
 import type { RentalMode } from "@/lib/types";
 import { saveVilla, type SaveState } from "./actions";
+
+const LocationPicker = dynamic(() => import("@/components/location-picker").then((m) => m.LocationPicker), {
+  ssr: false,
+  loading: () => <div className="h-72 animate-pulse rounded-2xl bg-surface" />,
+});
 
 type Villa = Record<string, unknown> & { id: string };
 
@@ -35,15 +41,25 @@ export function VillaForm({
   const [state, action, pending] = useActionState<SaveState, FormData>(saveVilla.bind(null, villa.id), undefined);
   const [mode, setMode] = useState(villa.rental_mode as RentalMode);
   const [extra, setExtra] = useState(custom);
+  const [point, setPoint] = useState({ lat: villa.latitude == null ? "" : String(villa.latitude), lng: villa.longitude == null ? "" : String(villa.longitude) });
+  const draft = villa.status === "submitted" || villa.status === "rejected";
   const facilityGrid = useRef<HTMLDivElement>(null);
   const v = (k: string) => (villa[k] == null ? "" : String(villa[k]));
   const input = "mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-base font-normal outline-none focus:border-brand-600";
 
   return (
-    <form action={action} className="space-y-6">
+    <form
+      // Bukan action={...}: React mengosongkan isian yang belum tersimpan saat simpan gagal.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="space-y-6"
+    >
       <section className="space-y-4 rounded-card border border-line bg-white p-5">
         <h2 className="text-lg font-bold">Info utama</h2>
-        <Field label="Nama villa" hint="Perubahan nama perlu persetujuan admin.">
+        <Field label="Nama villa" hint={draft ? undefined : "Perubahan nama perlu persetujuan admin."}>
           <input name="name" defaultValue={v("name")} required maxLength={80} className={input} />
         </Field>
         <Field label="Deskripsi">
@@ -84,16 +100,21 @@ export function VillaForm({
 
       <section className="space-y-4 rounded-card border border-line bg-white p-5">
         <h2 className="text-lg font-bold">Lokasi & kontak</h2>
-        <Field label="Nomor WhatsApp tujuan" hint="Tidak pernah tampil di halaman publik. Perubahan perlu persetujuan admin.">
+        <Field label="Nomor WhatsApp tujuan" hint={`Tidak pernah tampil di halaman publik.${draft ? "" : " Perubahan perlu persetujuan admin."}`}>
           <input name="wa_number" defaultValue={waNumber} inputMode="tel" placeholder="081234567890" className={input} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Desa / kelurahan"><input name="village" defaultValue={v("village")} className={input} /></Field>
           <Field label="Alamat lengkap" hint="Hanya untuk admin; tamu mendapat alamat dari owner."><input name="address" defaultValue={v("address")} className={input} /></Field>
-          <Field label="Latitude"><input name="latitude" defaultValue={v("latitude")} inputMode="decimal" className={input} /></Field>
-          <Field label="Longitude"><input name="longitude" defaultValue={v("longitude")} inputMode="decimal" className={input} /></Field>
         </div>
-        <Field label="URL kalender iCal (opsional)" hint="Dari Airbnb/Booking.com. Sinkronisasi otomatis menyusul.">
+        <div>
+          <p className="mb-2 text-sm font-semibold">Titik villa di peta</p>
+          <input type="hidden" name="latitude" value={point.lat} />
+          <input type="hidden" name="longitude" value={point.lng} />
+          <LocationPicker lat={point.lat} lng={point.lng} onChange={(lat, lng) => setPoint({ lat, lng })} />
+          <p className="mt-1 text-xs text-muted">Tamu hanya melihat titik perkiraan (sekitar 100 meter).{draft ? "" : " Perubahan perlu persetujuan admin."}</p>
+        </div>
+        <Field label="URL kalender iCal (opsional)" hint="Tempel link ekspor kalender (.ics) dari Airbnb atau Booking.com. Tanggal terisi di sana ikut terisi di sini.">
           <input name="ical_url" defaultValue={v("ical_url")} type="url" className={input} />
         </Field>
       </section>

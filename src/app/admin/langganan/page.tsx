@@ -1,8 +1,9 @@
 import { requireAdmin } from "@/lib/auth";
 import { rupiah } from "@/lib/format";
 import { siteConfig } from "@/config/site";
+import { ConfirmButton } from "@/components/confirm-button";
 import { updateSubscription } from "../actions";
-import { Badge, btnGhost, fmtTs, Flash, input, PageTitle } from "../ui";
+import { Badge, btnGhost, fmtTs, Flash, input, PageTitle, statusLabel } from "../ui";
 
 export const metadata = { title: "Langganan" };
 
@@ -16,6 +17,7 @@ export default async function Subs({ searchParams }: PageProps<"/admin/langganan
     .select("id, status, starts_at, ends_at, transfer_note, package_id, packages(name, price_monthly), profiles(full_name, email, phone_wa)")
     .order("ends_at", { ascending: true, nullsFirst: false });
   if (typeof status === "string" && STATUSES.includes(status)) q = q.eq("status", status);
+  if (status === "soon") q = q.in("status", ["trial", "active"]).lte("ends_at", new Date(new Date().getTime() + 3 * 86_400_000).toISOString());
   const [{ data }, { data: packages }] = await Promise.all([q, supabase.from("packages").select("id, name").order("price_monthly")]);
 
   return (
@@ -25,7 +27,8 @@ export default async function Subs({ searchParams }: PageProps<"/admin/langganan
       <form className="mb-4 flex gap-2">
         <select name="status" defaultValue={typeof status === "string" ? status : ""} className={input}>
           <option value="">Semua status</option>
-          {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+          {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
+          <option value="soon">Habis ≤ 3 hari</option>
         </select>
         <button className={btnGhost}>Filter</button>
       </form>
@@ -67,7 +70,7 @@ export default async function Subs({ searchParams }: PageProps<"/admin/langganan
                     </form>
                     <form action={updateSubscription.bind(null, s.id)}>
                       <input type="hidden" name="op" value="expire" />
-                      <button className="rounded-lg border border-red-200 px-2 py-1 text-xs font-semibold text-red-700">Hentikan</button>
+                      <ConfirmButton message="Hentikan langganan ini sekarang? Semua villa owner langsung hilang dari publik." className="rounded-lg border border-red-200 px-2 py-1 text-xs font-semibold text-red-700">Hentikan</ConfirmButton>
                     </form>
                   </td>
                 </tr>

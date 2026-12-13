@@ -42,9 +42,10 @@ export function AccountMenu() {
           <p className="truncate px-4 pb-2 text-xs text-muted">{viewer.email}</p>
           <Link href="/favorit" className={item} onClick={() => setOpen(false)}><Heart className="h-4 w-4" /> Favorit</Link>
           <Link href="/owner" className={item} onClick={() => setOpen(false)}>
-            {viewer.role === "user" ? <UserRound className="h-4 w-4" /> : <LayoutDashboard className="h-4 w-4" />}
-            {viewer.role === "user" ? "Akun saya" : "Dashboard owner"}
+            <LayoutDashboard className="h-4 w-4" />
+            {viewer.role === "user" ? "Villa saya" : "Dashboard owner"}
           </Link>
+          <Link href="/akun" className={item} onClick={() => setOpen(false)}><UserRound className="h-4 w-4" /> Akun & kata sandi</Link>
           {viewer.role === "admin" && (
             <Link href="/admin" className={item} onClick={() => setOpen(false)}><Shield className="h-4 w-4" /> Panel admin</Link>
           )}

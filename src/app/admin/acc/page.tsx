@@ -2,8 +2,10 @@ import Link from "next/link";
 import { Card } from "@/components/dash-shell";
 import { requireAdmin } from "@/lib/auth";
 import { areaLabel, rupiah } from "@/lib/format";
-import { approveVilla, rejectVilla, saveChecklist } from "../actions";
-import { btn, btnDanger, btnGhost, fmtTs, Flash, input, PageTitle } from "../ui";
+import { ConfirmButton } from "@/components/confirm-button";
+import { DocumentUpload } from "@/app/owner/villa/[id]/resubmit";
+import { approveVilla, blockOwner, rejectVilla, saveChecklist, saveVerification } from "../actions";
+import { btn, btnDanger, btnGhost, fmtTs, Flash, input, PageTitle, statusLabel } from "../ui";
 
 export const metadata = { title: "Antrean ACC" };
 
@@ -16,13 +18,17 @@ const CHECKS = [
   ["bank_name_recorded", "Nama rekening dicatat & sesuai"],
 ] as const;
 
+const DOC: Record<string, string> = {
+  ktp: "KTP", selfie_ktp: "Selfie + KTP", ownership: "Bukti kepemilikan", power_of_attorney: "Surat kuasa", verification_photo: "Foto verifikasi", nib: "NIB",
+};
+
 export default async function AccPage({ searchParams }: PageProps<"/admin/acc">) {
   const { supabase } = await requireAdmin();
   const { pesan } = await searchParams;
   const [{ data: villas }, { data: packages }] = await Promise.all([
     supabase
       .from("villas")
-      .select("id, name, slug, area, village, address, latitude, longitude, rental_mode, price_weekday, price_hourly, capacity, relation, created_at, owner_id, profiles!villas_owner_id_fkey(full_name, email, phone_wa, bank_account_name), villa_contacts(wa_number), villa_photos(count), approval_checklists(*)")
+      .select("id, name, slug, area, village, address, latitude, longitude, rental_mode, price_weekday, price_hourly, capacity, relation, nib_number, nib_verified_at, created_at, owner_id, profiles!villas_owner_id_fkey(full_name, email, phone_wa, nik, bank_account_name, subscriptions(status, package_id)), villa_contacts(wa_number), villa_photos(count), approval_checklists(*)")
       .eq("status", "submitted")
       .order("created_at"),
     supabase.from("packages").select("id, name, trial_days").eq("is_active", true).order("price_monthly"),
@@ -38,6 +44,9 @@ export default async function AccPage({ searchParams }: PageProps<"/admin/acc">)
     if (data) signed.set(d.id, data.signedUrl);
   }
 
+  const similar = new Map<string, { id: string; name: string; slug: string; status: string; distance_m: number | null }[]>();
+  await Promise.all(ids.map(async (id) => similar.set(id, (await supabase.rpc("admin_similar_villas", { p_villa: id })).data ?? [])));
+
   return (
     <div>
       <PageTitle sub="Villa baru wajib lolos 6 poin checklist sebelum tayang (FR-10).">Antrean ACC</PageTitle>
@@ -45,7 +54,9 @@ export default async function AccPage({ searchParams }: PageProps<"/admin/acc">)
       {(villas ?? []).length === 0 && <Card><p className="text-sm text-muted">Tidak ada villa yang menunggu ACC.</p></Card>}
       <div className="space-y-5">
         {(villas ?? []).map((v) => {
-          const owner = v.profiles as unknown as { full_name: string | null; email: string | null; phone_wa: string | null; bank_account_name: string | null } | null;
+          const owner = v.profiles as unknown as { full_name: string | null; email: string | null; phone_wa: string | null; nik: string | null; bank_account_name: string | null; subscriptions: unknown } | null;
+          const sub = [owner?.subscriptions].flat()[0] as { status: string; package_id: string } | null | undefined;
+          const dup = similar.get(v.id) ?? [];
           const cl = (Array.isArray(v.approval_checklists) ? v.approval_checklists[0] : v.approval_checklists) as Record<string, boolean> | null;
           const wa = (Array.isArray(v.villa_contacts) ? v.villa_contacts[0] : v.villa_contacts) as { wa_number: string } | null;
           const photoCount = (v.villa_photos as unknown as { count: number }[])[0]?.count ?? 0;
@@ -57,7 +68,7 @@ export default async function AccPage({ searchParams }: PageProps<"/admin/acc">)
                   <dt className="text-muted">Owner</dt><dd>{owner?.full_name ?? "—"} · {owner?.email}</dd>
                   <dt className="text-muted">Hubungan</dt><dd>{v.relation === "manager" ? "Pengelola (perlu surat kuasa)" : "Pemilik"}</dd>
                   <dt className="text-muted">WA villa</dt><dd>{wa?.wa_number ?? "—"}</dd>
-                  <dt className="text-muted">Nama rekening</dt><dd>{owner?.bank_account_name ?? "—"}</dd>
+                  <dt className="text-muted">NIK</dt><dd>{owner?.nik ?? "—"}</dd>
                   <dt className="text-muted">Lokasi</dt><dd>{areaLabel(v.area)}{v.village ? `, ${v.village}` : ""} · {v.address ?? "alamat belum diisi"}</dd>
                   <dt className="text-muted">Peta</dt>
                   <dd>{v.latitude ? <a className="text-brand-700 underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${v.latitude},${v.longitude}`}>Buka Google Maps</a> : "belum diisi"}</dd>
@@ -66,10 +77,11 @@ export default async function AccPage({ searchParams }: PageProps<"/admin/acc">)
                   <dt className="text-muted">Dokumen</dt>
                   <dd className="flex flex-wrap gap-2">
                     {(docs ?? []).filter((d) => d.villa_id === v.id).map((d) =>
-                      signed.get(d.id) ? <a key={d.id} href={signed.get(d.id)} target="_blank" rel="noreferrer" className="text-brand-700 underline">{d.type}</a> : <span key={d.id}>{d.type}</span>,
+                      signed.get(d.id) ? <a key={d.id} href={signed.get(d.id)} target="_blank" rel="noreferrer" className="text-brand-700 underline">{DOC[d.type] ?? d.type}</a> : <span key={d.id}>{DOC[d.type] ?? d.type} (berkas hilang)</span>,
                     )}
                     {!(docs ?? []).some((d) => d.villa_id === v.id) && <span className="text-muted">Belum ada (onboarding manual)</span>}
                   </dd>
+                  <dt className="text-muted">Unggah</dt><dd><DocumentUpload villaId={v.id} userId={v.owner_id} relation={v.relation ?? "owner"} /></dd>
                 </dl>
                 <form action={saveChecklist.bind(null, v.id)} className="space-y-2 rounded-xl bg-surface p-4">
                   <p className="text-sm font-bold">Checklist verifikasi ({done}/6)</p>
@@ -82,20 +94,38 @@ export default async function AccPage({ searchParams }: PageProps<"/admin/acc">)
                   <button className={btnGhost}>Simpan checklist</button>
                 </form>
               </div>
+              <form action={saveVerification.bind(null, v.id)} className="mt-4 flex flex-wrap items-end gap-3 rounded-xl bg-surface p-4 text-sm">
+                <label className="font-semibold">Nama rekening (tampil ke tamu)<input name="bank_account_name" defaultValue={owner?.bank_account_name ?? ""} maxLength={80} className={`${input} mt-1 block bg-white font-normal`} /></label>
+                <label className="font-semibold">NIB (opsional)<input name="nib_number" defaultValue={v.nib_number ?? ""} maxLength={40} className={`${input} mt-1 block bg-white font-normal`} /></label>
+                <label className="flex items-center gap-2 py-2"><input type="checkbox" name="nib_ok" defaultChecked={!!v.nib_verified_at} className="h-5 w-5 accent-brand-600" /> NIB sudah dicek di OSS</label>
+                <button className={btnGhost}>Simpan data</button>
+              </form>
+              {dup.length > 0 && (
+                <div className="mt-4 rounded-xl bg-accent-50 p-4 text-sm text-accent-700">
+                  <b>Kemungkinan duplikat:</b>
+                  <ul className="mt-1 list-disc pl-5">
+                    {dup.map((x) => <li key={x.id}><Link href={`/owner/villa/${x.id}`} className="underline">{x.name}</Link> · {statusLabel(x.status)}{x.distance_m != null && ` · ${x.distance_m.toLocaleString("id-ID")} m`}</li>)}
+                  </ul>
+                </div>
+              )}
               <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4">
                 <Link href={`/owner/villa/${v.id}`} className={btnGhost}>Edit / foto</Link>
                 <form action={approveVilla.bind(null, v.id)} className="flex flex-wrap items-end gap-2">
-                  <label className="text-sm">
+                  {dup.length > 0 && <label className="flex items-center gap-2 py-2 text-sm"><input type="checkbox" name="distinct" className="h-5 w-5 accent-brand-600" /> Villa berbeda, sudah dicek</label>}
+                  {(!sub || sub.status === "pending") && <label className="text-sm">
                     Paket trial
-                    <select name="package_id" className={`${input} ml-2`}>
+                    <select name="package_id" defaultValue={sub?.package_id} className={`${input} ml-2`}>
                       {(packages ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.trial_days} hari)</option>)}
                     </select>
-                  </label>
+                  </label>}
                   <button className={btn} disabled={done < 6} title={done < 6 ? "Lengkapi checklist dulu" : undefined}>ACC & tayangkan</button>
                 </form>
                 <form action={rejectVilla.bind(null, v.id)} className="flex flex-1 flex-wrap items-end gap-2">
-                  <input name="reason" placeholder="Alasan penolakan (dilihat owner)" className={`${input} min-w-56 flex-1`} />
+                  <input name="reason" required placeholder="Alasan penolakan (dilihat owner)" className={`${input} min-w-56 flex-1`} />
                   <button className={btnDanger}>Tolak</button>
+                </form>
+                <form action={blockOwner.bind(null, v.id, "acc")}>
+                  <ConfirmButton className={btnDanger} message={`Blokir ${owner?.full_name ?? "owner"}? NIK, email, dan nomor WA-nya tidak bisa dipakai mengajukan villa lagi, dan semua villanya diturunkan.`}>Blokir owner</ConfirmButton>
                 </form>
               </div>
             </Card>
