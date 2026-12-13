@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ChevronDown } from "lucide-react";
 import { ProsePage } from "@/components/prose-page";
 import { siteConfig } from "@/config/site";
 
@@ -23,7 +24,9 @@ export default function FaqPage() {
       <div className="divide-y divide-line rounded-card border border-line">
         {faqs.map(([q, a]) => (
           <details key={q} className="group p-5">
-            <summary className="cursor-pointer list-none font-semibold marker:hidden">{q}</summary>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
+              {q} <ChevronDown className="h-5 w-5 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
             <p className="mt-2 text-muted">{a}</p>
           </details>
         ))}

@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { VillaForm } from "./villa-form";
 import { PhotoManager } from "./photo-manager";
 import { NearbyManager } from "./nearby-manager";
+import { CancelChange } from "./cancel-change";
 import { DocumentUpload, ResubmitButton } from "./resubmit";
 
 const FIELD: Record<string, string> = {
@@ -38,7 +39,10 @@ export default async function EditVillaPage({ params, searchParams }: PageProps<
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <Link href={profile.role === "admin" ? "/admin" : "/owner"} className="text-sm text-brand-700 underline">← Kembali</Link>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-brand-700">
+          <Link href={profile.role === "admin" ? "/admin/villa" : "/owner"} className="underline">← {profile.role === "admin" ? "Semua villa" : "Ringkasan"}</Link>
+          <Link href={`/owner/villa/${id}/kalender`} className="underline">Kalender & harga khusus</Link>
+        </div>
         <h1 className="mt-1 text-2xl font-extrabold">Edit · {villa.name}</h1>
         {profile.role === "admin" && <p className="text-sm text-accent-700">Kamu mengubah villa ini sebagai admin (atas nama owner).</p>}
       </div>
@@ -62,7 +66,8 @@ export default async function EditVillaPage({ params, searchParams }: PageProps<
       {(pending ?? []).length > 0 && (
         <div className="rounded-card bg-accent-50 p-4 text-sm text-accent-700">
           Ada perubahan yang menunggu persetujuan admin:{" "}
-          {[...new Set((pending ?? []).flatMap((p) => Object.keys(p.changes as object).map((k) => FIELD[k] ?? k)))].join(", ")}.
+          {[...new Set((pending ?? []).flatMap((p) => Object.keys(p.changes as object).map((k) => FIELD[k] ?? k)))].join(", ")}. Villa tetap memakai data lama sampai disetujui.
+          {villa.owner_id === profile.id && <CancelChange villaId={id} />}
         </div>
       )}
       <PhotoManager villaId={id} photos={photos ?? []} maxPhotos={maxPhotos} isAdmin={profile.role === "admin"} />

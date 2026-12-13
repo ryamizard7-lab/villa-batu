@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/safe-next";
+import { homeFor } from "@/lib/auth";
 
 export type AuthState = { error?: string; info?: string } | undefined;
 
@@ -14,14 +15,9 @@ async function origin() {
   return `${proto}://${host}`;
 }
 
-/** Halaman awal sesuai peran; turis biasa kembali ke beranda. */
-async function homeFor(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
-  const { data } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
-  return data?.role === "admin" ? "/admin" : data?.role === "owner" ? "/owner" : "/";
-}
-
 function translate(msg: string) {
   if (/invalid login credentials/i.test(msg)) return "Email atau kata sandi salah.";
+  if (/session.*missing|not authenticated/i.test(msg)) return "Tautannya sudah kedaluwarsa. Minta tautan baru di halaman Lupa kata sandi.";
   if (/email not confirmed/i.test(msg)) return "Email belum diverifikasi. Cek kotak masuk emailmu.";
   if (/already registered/i.test(msg)) return "Email sudah terdaftar. Silakan masuk.";
   if (/password should be at least/i.test(msg)) return "Kata sandi minimal 8 karakter.";
@@ -52,7 +48,7 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
     password,
     options: {
       data: { full_name: fullName },
-      emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(safeNext(String(form.get("next") ?? "")))}`,
+      emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(safeNext(String(form.get("next") ?? ""), "/"))}`,
     },
   });
   if (error) return { error: translate(error.message) };
@@ -73,11 +69,25 @@ export async function setPassword(_: AuthState, form: FormData): Promise<AuthSta
   const password = String(form.get("password") ?? "");
   if (password.length < 8) return { error: "Kata sandi minimal 8 karakter." };
   const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password });
-  if (error) return { error: translate(error.message) };
-  // Keluarkan perangkat lain: reset sandi biasanya karena akun dicurigai dipakai orang.
-  await supabase.auth.signOut({ scope: "others" });
+  const err = await updatePassword(supabase, password);
+  if (err) return { error: err };
   const { data } = await supabase.auth.getUser();
   redirect(data.user ? await homeFor(supabase, data.user.id) : "/masuk");
+}
+
+async function updatePassword(supabase: Awaited<ReturnType<typeof createClient>>, password: string) {
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return translate(error.message);
+  // Keluarkan perangkat lain: ganti sandi biasanya karena akun dicurigai dipakai orang.
+  await supabase.auth.signOut({ scope: "others" });
+  return null;
+}
+
+/** Ganti sandi dari halaman Akun: tetap di halaman itu dan beri tahu hasilnya. */
+export async function changePassword(_: AuthState, form: FormData): Promise<AuthState> {
+  const password = String(form.get("password") ?? "");
+  if (password.length < 8) return { error: "Kata sandi minimal 8 karakter." };
+  const err = await updatePassword(await createClient(), password);
+  return err ? { error: err } : { info: "Kata sandi sudah diganti. Perangkat lain otomatis keluar." };
 }
 

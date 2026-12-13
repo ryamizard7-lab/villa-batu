@@ -10,13 +10,13 @@ import { useViewer } from "./auth-provider";
 export function MobileNav() {
   const path = usePathname();
   const { viewer } = useViewer();
-  // Halaman detail villa punya bar booking sendiri di bawah.
-  if (/^\/villa\/[^/]+/.test(path)) return null;
+  // Halaman detail villa punya bar booking sendiri; formulir panjang tidak perlu menu yang menggoda keluar.
+  if (/^\/(villa\/[^/]+|daftar-villa|ulasan\/)/.test(path)) return null;
   const items = [
     { href: "/villa", label: "Telusuri", icon: Search, active: path === "/" || path.startsWith("/villa") },
     { href: "/favorit", label: "Favorit", icon: Heart, active: path.startsWith("/favorit") },
     viewer
-      ? { href: "/owner", label: "Profil", icon: UserRound, active: path.startsWith("/owner") }
+      ? { href: "/akun", label: "Akun", icon: UserRound, active: path.startsWith("/akun") }
       : { href: "/masuk", label: "Masuk", icon: UserRound, active: path.startsWith("/masuk") },
   ];
   return (
@@ -24,7 +24,7 @@ export function MobileNav() {
       <ul className="grid grid-cols-3">
         {items.map((it) => (
           <li key={it.label}>
-            <Link href={it.href} className={cn("flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold", it.active ? "text-brand-700" : "text-muted")}>
+            <Link href={it.href} aria-current={it.active ? "page" : undefined} className={cn("flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold", it.active ? "text-brand-700" : "text-muted")}>
               <it.icon className="h-6 w-6" strokeWidth={it.active ? 2.4 : 1.8} />
               {it.label}
             </Link>

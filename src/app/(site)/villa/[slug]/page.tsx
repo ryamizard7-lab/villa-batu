@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { BadgeCheck, BedDouble, Bath, CalendarClock, FileCheck2, Flag, Info, MapPin, ShieldCheck, Star, Users } from "lucide-react";
 import { Gallery } from "@/components/gallery";
+import { MobileBookBar } from "@/components/mobile-book-bar";
 import { BookingPanel } from "@/components/booking-panel";
 import { FacilityIcon } from "@/components/facility-icon";
 import { TrackOnMount } from "@/components/track-on-mount";
@@ -98,7 +99,7 @@ export default async function VillaDetailPage({ params, searchParams }: PageProp
           <section id="info" className="scroll-mt-36 space-y-6 border-b border-line pb-8">
             <p className="flex flex-wrap gap-x-5 gap-y-2 text-ink">
               <span className="flex items-center gap-1.5"><Users className="h-5 w-5 text-brand-600" /> Maks. {villa.capacity} orang</span>
-              <span className="flex items-center gap-1.5"><BedDouble className="h-5 w-5 text-brand-600" /> {villa.bedrooms} kamar</span>
+              <span className="flex items-center gap-1.5"><BedDouble className="h-5 w-5 text-brand-600" /> {villa.bedrooms} kamar tidur</span>
               <span className="flex items-center gap-1.5"><Bath className="h-5 w-5 text-brand-600" /> {villa.bathrooms} kamar mandi</span>
             </p>
             <div className="space-y-3">
@@ -195,9 +196,9 @@ export default async function VillaDetailPage({ params, searchParams }: PageProp
             {villa.rules ? (
               <div>
                 <h3 className="mb-2 font-bold">Aturan villa</h3>
-                <ul className="list-inside list-disc space-y-1 text-ink/90">
-                  {villa.rules.split("\n").filter(Boolean).map((r) => (
-                    <li key={r}>{r}</li>
+                <ul className="list-outside list-disc space-y-1 pl-5 text-ink/90">
+                  {villa.rules.split("\n").map((r) => r.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean).map((r, i) => (
+                    <li key={i}>{r}</li>
                   ))}
                 </ul>
               </div>
@@ -208,7 +209,7 @@ export default async function VillaDetailPage({ params, searchParams }: PageProp
               <h3 className="mb-2 flex items-center gap-2 font-bold text-brand-900">
                 <ShieldCheck className="h-5 w-5" /> Tips aman bertransaksi
               </h3>
-              <ul className="list-inside list-disc space-y-1 text-sm text-brand-900">
+              <ul className="list-outside list-disc space-y-1 pl-5 text-sm text-brand-900">
                 {villa.verified_bank_name && (
                   <li>
                     Transfer hanya ke rekening atas nama <b>{villa.verified_bank_name}</b>.
@@ -235,20 +236,13 @@ export default async function VillaDetailPage({ params, searchParams }: PageProp
             villa={villa}
             booked={booked}
             specials={specials}
-            initial={{ checkIn: str("checkin"), checkOut: str("checkout"), guests: Number(str("tamu")) || undefined }}
+            initial={{ checkIn: str("checkin"), checkOut: str("checkout"), guests: Number(str("tamu")) || undefined, mode: str("mode") }}
           />
         </aside>
       </div>
 
       {/* Bar bawah di HP */}
-      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between border-t border-line bg-white px-4 py-3 lg:hidden">
-        <p className="text-sm">
-          <b>{rupiah(p.amount)}</b> <span className="text-muted">/ {p.unit}</span>
-        </p>
-        <a href="#booking" className="rounded-full bg-accent-400 px-5 py-3 text-sm font-bold text-ink">
-          Cek tanggal
-        </a>
-      </div>
+      <MobileBookBar price={rupiah(p.amount)} unit={p.unit} />
     </div>
   );
 }

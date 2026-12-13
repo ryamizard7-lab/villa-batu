@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState, useTransition } from "react";
 import { Check, ChevronLeft, ChevronRight, FileUp, Loader2 } from "lucide-react";
 import { CustomFacilities } from "@/components/custom-facilities";
+import { PriceInput } from "@/components/price-input";
 import { RentalModeSwitches } from "@/components/rental-mode-switches";
 import { siteConfig } from "@/config/site";
 import { cn, rupiah } from "@/lib/format";
@@ -58,8 +59,9 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
     try {
       const saved = JSON.parse(sessionStorage.getItem(DRAFT) ?? "null");
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage hanya ada di browser
-      if (saved) setD((p) => ({ ...p, ...saved, nik: "", agree: false }));
+      if (saved) setD((p) => ({ ...p, ...saved, package_id: packages.some((x) => x.id === saved.package_id) ? saved.package_id : p.package_id, nik: "", agree: false }));
     } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- draf hanya dibaca sekali
   }, []);
   useEffect(() => {
     if (d.name) sessionStorage.setItem(DRAFT, JSON.stringify({ ...d, nik: "", agree: false }));
@@ -77,9 +79,10 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
       if (!d.latitude || !d.longitude) return "Pilih titik villa di peta.";
     }
     if (s === 2) {
-      if (!d.capacity) return "Isi kapasitas tamu.";
-      if (d.rental_mode !== "hourly" && !d.price_weekday) return "Isi harga per malam.";
-      if (d.rental_mode !== "nightly" && !d.price_hourly) return "Isi harga per jam.";
+      if (!Number(d.capacity)) return "Isi kapasitas tamu.";
+      if (d.rental_mode !== "hourly" && !Number(d.price_weekday)) return "Isi harga per malam.";
+      if (d.rental_mode !== "nightly" && !Number(d.price_hourly)) return "Isi harga per jam.";
+      if (d.rental_mode !== "nightly" && Number(d.min_hours) > 14) return "Minimal sewa per jam paling lama 14 jam (jam buka awal 08.00 sampai 22.00).";
     }
     if (s === 4) {
       if (!normalizeWa(d.wa_number)) return "Nomor WhatsApp tidak valid. Contoh: 081234567890.";
@@ -228,9 +231,9 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
         {step === 2 && (
           <>
             <div className="grid grid-cols-3 gap-3">
-              <label className={lbl}>Maks. tamu<input className={input} inputMode="numeric" value={d.capacity} onChange={(e) => set("capacity", e.target.value)} placeholder="20" /></label>
-              <label className={lbl}>Kamar tidur<input className={input} inputMode="numeric" value={d.bedrooms} onChange={(e) => set("bedrooms", e.target.value)} placeholder="4" /></label>
-              <label className={lbl}>Kamar mandi<input className={input} inputMode="numeric" value={d.bathrooms} onChange={(e) => set("bathrooms", e.target.value)} placeholder="3" /></label>
+              <label className={lbl}>Maks. tamu<input className={input} inputMode="numeric" value={d.capacity} onChange={(e) => set("capacity", e.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="20" /></label>
+              <label className={lbl}>Kamar tidur<input className={input} inputMode="numeric" value={d.bedrooms} onChange={(e) => set("bedrooms", e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder="4" /></label>
+              <label className={lbl}>Kamar mandi<input className={input} inputMode="numeric" value={d.bathrooms} onChange={(e) => set("bathrooms", e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder="3" /></label>
             </div>
             <div>
               <p className={cn(lbl, "mb-2")}>Cara sewa & harga</p>
@@ -239,14 +242,14 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
                 onChange={(m) => set("rental_mode", m)}
                 nightly={
                   <div className="grid grid-cols-2 gap-3">
-                    <label className={lbl}>Harga/malam (Sen–Kam)<input className={input} inputMode="numeric" value={d.price_weekday} onChange={(e) => set("price_weekday", e.target.value)} placeholder="1500000" /></label>
-                    <label className={lbl}>Harga/malam (Jum–Sab)<input className={input} inputMode="numeric" value={d.price_weekend} onChange={(e) => set("price_weekend", e.target.value)} placeholder="Sama jika kosong" /></label>
+                    <label className={lbl}>Minggu–Kamis / malam<PriceInput className={input} value={d.price_weekday} onChange={(v) => set("price_weekday", v)} placeholder="1.500.000" /></label>
+                    <label className={lbl}>Jumat–Sabtu / malam<PriceInput className={input} value={d.price_weekend} onChange={(v) => set("price_weekend", v)} placeholder="Sama jika kosong" /></label>
                   </div>
                 }
                 hourly={
                   <div className="grid grid-cols-2 gap-3">
-                    <label className={lbl}>Harga per jam<input className={input} inputMode="numeric" value={d.price_hourly} onChange={(e) => set("price_hourly", e.target.value)} placeholder="150000" /></label>
-                    <label className={lbl}>Minimal sewa (jam)<input className={input} inputMode="numeric" value={d.min_hours} onChange={(e) => set("min_hours", e.target.value)} /></label>
+                    <label className={lbl}>Harga per jam<PriceInput className={input} value={d.price_hourly} onChange={(v) => set("price_hourly", v)} placeholder="150.000" /></label>
+                    <label className={lbl}>Minimal sewa (jam)<input className={input} inputMode="numeric" value={d.min_hours} onChange={(e) => set("min_hours", e.target.value.replace(/\D/g, "").slice(0, 2))} /></label>
                   </div>
                 }
               />
@@ -308,7 +311,7 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
               <p className={lbl}>Dokumen verifikasi</p>
               <p className="-mt-2 text-xs text-muted">Hanya bisa dibuka admin. Foto KTP & selfie dihapus 30 hari setelah villa disetujui.</p>
               {docs.map((doc) => (
-                <label key={doc.type} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-line p-4 hover:border-brand-600">
+                <label key={doc.type} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-line p-4 hover:border-brand-600 has-focus-visible:ring-2 has-focus-visible:ring-brand-600">
                   <FileUp className="h-6 w-6 shrink-0 text-brand-600" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold">{doc.label}</span>
@@ -343,8 +346,8 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
                 ["Nama", d.name],
                 ["Sebagai", d.relation === "owner" ? "Pemilik" : "Pengelola"],
                 ["Lokasi", [d.village, siteConfig.areas.find((a) => a.value === d.area)?.label].filter(Boolean).join(", ")],
-                ["Kapasitas", `${d.capacity} tamu · ${d.bedrooms || 1} kamar · ${d.bathrooms || 1} kamar mandi`],
-                ["Harga", [d.rental_mode !== "hourly" && `Rp${Number(d.price_weekday.replace(/\D/g, "") || 0).toLocaleString("id-ID")}/malam`, d.rental_mode !== "nightly" && `Rp${Number(d.price_hourly.replace(/\D/g, "") || 0).toLocaleString("id-ID")}/jam`].filter(Boolean).join(" · ")],
+                ["Kapasitas", `${d.capacity} tamu · ${d.bedrooms || 1} kamar tidur · ${d.bathrooms || 1} kamar mandi`],
+                ["Harga", [d.rental_mode !== "hourly" && `${rupiah(Number(d.price_weekday))}/malam`, d.rental_mode !== "hourly" && Number(d.price_weekend) > 0 && `Jumat–Sabtu ${rupiah(Number(d.price_weekend))}`, d.rental_mode !== "nightly" && `${rupiah(Number(d.price_hourly))}/jam`].filter(Boolean).join(" · ")],
                 ["Fasilitas", `${d.facilities.length + d.custom_facilities.length} dipilih`],
                 ["WhatsApp", d.wa_number],
                 ["Titik peta", `${d.latitude}, ${d.longitude}`],

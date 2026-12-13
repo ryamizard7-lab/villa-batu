@@ -53,17 +53,17 @@ export default async function Subs({ searchParams }: PageProps<"/admin/langganan
                   <td className="p-3">
                     <form action={updateSubscription.bind(null, s.id)} className="flex flex-wrap gap-1">
                       <input type="hidden" name="op" value="extend" />
-                      <select name="months" className="rounded-lg border border-line px-2 py-1 text-xs">
+                      <select name="months" aria-label="Lama perpanjangan" className="rounded-lg border border-line px-2 py-1 text-xs">
                         {[1, 3, 6, 12].map((m) => <option key={m} value={m}>{m} bln</option>)}
                       </select>
-                      <input name="note" placeholder="catatan transfer" className="w-32 rounded-lg border border-line px-2 py-1 text-xs" />
+                      <input name="note" placeholder="Catatan transfer" aria-label="Catatan transfer" className="w-32 rounded-lg border border-line px-2 py-1 text-xs" />
                       <button className="rounded-lg bg-brand-600 px-2 py-1 text-xs font-semibold text-white">Perpanjang</button>
                     </form>
                   </td>
                   <td className="p-3">
                     <form action={updateSubscription.bind(null, s.id)} className="mb-1 flex gap-1">
                       <input type="hidden" name="op" value="package" />
-                      <select name="package_id" defaultValue={s.package_id} className="rounded-lg border border-line px-2 py-1 text-xs">
+                      <select name="package_id" aria-label="Paket" defaultValue={s.package_id} className="rounded-lg border border-line px-2 py-1 text-xs">
                         {(packages ?? []).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
                       </select>
                       <button className="rounded-lg border border-line px-2 py-1 text-xs font-semibold">Ganti</button>
@@ -78,6 +78,7 @@ export default async function Subs({ searchParams }: PageProps<"/admin/langganan
             })}
           </tbody>
         </table>
+        {(data ?? []).length === 0 && <p className="p-6 text-center text-sm text-muted">Tidak ada langganan dengan status ini.</p>}
       </div>
       <p className="mt-3 text-xs text-muted">Pembayaran via transfer ke rekening {siteConfig.name}; tidak ada transaksi di web.</p>
     </div>

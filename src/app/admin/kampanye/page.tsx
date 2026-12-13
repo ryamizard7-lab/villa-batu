@@ -47,7 +47,7 @@ export default async function Campaigns({ searchParams }: PageProps<"/admin/kamp
         {list.length === 0 ? (
           <p className="text-sm text-muted">Belum ada data pada periode ini.</p>
         ) : (
-          <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm">
             <thead className="text-xs uppercase text-muted">
               <tr><th className="py-2">Sumber</th><th>Kampanye</th><th className="text-right">Dilihat</th><th className="text-right">Klik WA</th><th className="text-right">Form terkirim</th><th className="text-right">Konversi</th></tr>
             </thead>
@@ -63,7 +63,7 @@ export default async function Campaigns({ searchParams }: PageProps<"/admin/kamp
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </Card>
     </div>

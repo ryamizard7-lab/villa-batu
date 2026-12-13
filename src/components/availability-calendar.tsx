@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { addDays, cn, todayWIB } from "@/lib/format";
+import { addDays, cn, formatDateID, todayWIB } from "@/lib/format";
 
 const DOW = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
@@ -48,10 +48,12 @@ export function AvailabilityCalendar({ bookedNights, mode, start, end, onChange,
 
   function pick(d: string) {
     if (mode === "single") {
-      onChange(d, null);
+      onChange(d === start ? null : d, null);
       return;
     }
-    if (!start || (start && end) || d <= start) {
+    if (d === start && !end) {
+      onChange(null, null); // ketuk lagi = batal
+    } else if (!start || end || d < start) {
       onChange(d, null);
     } else {
       onChange(start, d);
@@ -122,7 +124,7 @@ export function AvailabilityCalendar({ bookedNights, mode, start, end, onChange,
                       s.booked && !s.selected && "text-muted/50 line-through",
                       s.past && "text-muted/40",
                     )}
-                    aria-label={`${d}${s.booked ? " (terisi)" : ""}`}
+                    aria-label={`${formatDateID(d, { day: "numeric", month: "long", year: "numeric" })}${s.booked ? " (terisi)" : ""}`}
                     aria-pressed={s.selected}
                   >
                     {Number(d.slice(8))}

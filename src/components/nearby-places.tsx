@@ -1,8 +1,8 @@
-import { Church, Fuel, HeartPulse, Landmark, ShoppingBasket, Utensils } from "lucide-react";
+import { Fuel, HeartPulse, Landmark, Mosque, ShoppingBasket, Utensils } from "lucide-react";
 import { formatDistance, NEARBY_CATEGORIES } from "@/lib/nearby-labels";
 import type { NearbyRow } from "@/lib/villas";
 
-const ICON = { harian: ShoppingBasket, makan: Utensils, ibadah: Church, kesehatan: HeartPulse, transportasi: Fuel, wisata: Landmark };
+const ICON = { harian: ShoppingBasket, makan: Utensils, ibadah: Mosque, kesehatan: HeartPulse, transportasi: Fuel, wisata: Landmark };
 
 export function NearbyPlaces({ places }: { places: NearbyRow[] }) {
   const groups = NEARBY_CATEGORIES.map((c) => ({ ...c, items: places.filter((p) => p.category === c.value).slice(0, 6) })).filter((g) => g.items.length);

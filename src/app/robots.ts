@@ -3,7 +3,7 @@ import { siteConfig } from "@/config/site";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/owner", "/admin", "/masuk", "/ulasan"] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/owner", "/admin", "/masuk", "/daftar$", "/akun", "/favorit", "/ulasan"] },
     sitemap: `${siteConfig.url}/sitemap.xml`,
   };
 }

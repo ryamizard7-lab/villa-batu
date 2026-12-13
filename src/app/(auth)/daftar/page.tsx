@@ -4,12 +4,15 @@ import { AuthForm, AuthLink } from "@/components/auth-form";
 import { SocialLogin } from "@/components/social-login";
 import { signUp } from "../actions";
 import { safeNext } from "@/lib/safe-next";
+import { skipIfSignedIn } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Buat akun", robots: { index: false } };
 
 export default async function DaftarPage({ searchParams }: PageProps<"/daftar">) {
   const sp = await searchParams;
-  const next = safeNext(typeof sp.next === "string" ? sp.next : undefined, "/");
+  // Tanpa ?next=, tujuan setelah masuk mengikuti peran (admin/owner ke dashboard, turis ke beranda).
+  const next = safeNext(typeof sp.next === "string" ? sp.next : undefined, "") || undefined;
+  await skipIfSignedIn(next);
 
   return (
     <>
@@ -43,7 +46,7 @@ export default async function DaftarPage({ searchParams }: PageProps<"/daftar">)
         }
       />
       <p className="mt-6 text-sm">
-        Sudah punya akun? <AuthLink href={`/masuk${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`}>Masuk</AuthLink>
+        Sudah punya akun? <AuthLink href={`/masuk${next ? `?next=${encodeURIComponent(next)}` : ""}`}>Masuk</AuthLink>
       </p>
     </>
   );

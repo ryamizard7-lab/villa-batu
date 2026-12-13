@@ -3,11 +3,11 @@ import { areaLabel, photoUrl, rupiah, rupiahShort, startingPrice } from "./forma
 import type { MapVilla } from "@/components/home/area-map";
 
 /** Data ringkas villa untuk pin harga di peta (hanya villa yang punya titik lokasi). */
-export function toMapVillas(villas: PublicVilla[], query = ""): MapVilla[] {
+export function toMapVillas(villas: PublicVilla[], query = "", mode?: "nightly" | "hourly"): MapVilla[] {
   return villas
     .filter((v) => v.latitude != null && v.longitude != null)
     .map((v) => {
-      const p = startingPrice(v);
+      const p = startingPrice(v, mode);
       return {
         slug: v.slug,
         name: v.name,

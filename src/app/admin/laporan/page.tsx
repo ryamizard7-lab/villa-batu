@@ -38,7 +38,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/lapora
     <div>
       <PageTitle sub="Laporan dari turis. Tanda ⚠ = pola mencurigakan, misalnya banyak laporan dari perangkat yang sama.">Laporan</PageTitle>
       <Flash pesan={pesan} />
-      <form className="mb-4 flex gap-2">
+      <form className="mb-4 flex flex-wrap gap-2">
         <select name="status" defaultValue={typeof status === "string" ? status : ""} className={input}>
           <option value="">Belum selesai</option>
           <option value="new">Baru</option>
@@ -59,7 +59,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/lapora
               action={<span className="flex items-center gap-2 text-sm text-muted"><Badge s={r.status} /> {fmtTs(r.created_at)}</span>}
             >
               <p className="text-sm">
-                Villa: {v ? <Link className="text-brand-700 underline" href={`/villa/${v.slug}`}>{v.name}</Link> : "—"} {v && <Badge s={v.status} />}
+                Villa: {v ? <Link className="text-brand-700 underline" href={["published", "under_review"].includes(v.status) ? `/villa/${v.slug}` : `/owner/villa/${r.villa_id}`}>{v.name}</Link> : "tidak disebutkan"} {v && <Badge s={v.status} />}
               </p>
               <p className="mt-2 whitespace-pre-line text-sm">{r.description}</p>
               <p className="mt-2 flex flex-wrap gap-x-3 text-xs text-muted">
@@ -71,13 +71,13 @@ export default async function Reports({ searchParams }: PageProps<"/admin/lapora
                   <select name="status" defaultValue={r.status} className={input}>
                     <option value="new">Baru</option><option value="in_progress">Diproses</option><option value="done">Selesai</option>
                   </select>
-                  <input name="admin_note" defaultValue={r.admin_note ?? ""} placeholder="Catatan admin" className={`${input} min-w-48 flex-1`} />
+                  <input name="admin_note" defaultValue={r.admin_note ?? ""} placeholder="Catatan admin" aria-label="Catatan admin" className={`${input} min-w-48 flex-1`} />
                   <button className={btnGhost}>Simpan</button>
                 </form>
                 {r.villa_id && v?.status !== "rejected" && (
                   <form action={takeDownVilla.bind(null, r.villa_id)} className="flex gap-2">
-                    <input name="reason" placeholder="Alasan diturunkan" className={input} />
-                    <button className={btnDanger}>Turunkan villa</button>
+                    <input name="reason" placeholder="Alasan diturunkan" aria-label="Alasan diturunkan" className={input} />
+                    <ConfirmButton className={btnDanger} message="Turunkan villa ini dari halaman publik? Owner bisa memperbaiki lalu mengajukan ulang.">Turunkan villa</ConfirmButton>
                   </form>
                 )}
                 {r.villa_id && (

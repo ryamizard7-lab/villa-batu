@@ -11,13 +11,15 @@ export function VillaCard({
   query = "",
   priority = false,
   className,
+  mode,
 }: {
   villa: PublicVilla;
   query?: string;
   priority?: boolean;
   className?: string;
+  mode?: "nightly" | "hourly";
 }) {
-  const price = startingPrice(villa);
+  const price = startingPrice(villa, mode);
   return (
     <Link href={`/villa/${villa.slug}${query}`} className={cn("group block min-w-0", className)}>
       <div className="relative aspect-square overflow-hidden rounded-2xl bg-surface sm:aspect-[20/19]">

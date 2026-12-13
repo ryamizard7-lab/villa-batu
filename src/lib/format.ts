@@ -33,6 +33,13 @@ export function todayWIB() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
 }
 
+/** Benar-benar tanggal YYYY-MM-DD (menolak "2026-99-99" dari alamat yang diketik sendiri). */
+export function isDate(v: string | null | undefined): v is string {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const t = Date.parse(v + "T00:00:00Z");
+  return !Number.isNaN(t) && new Date(t).toISOString().startsWith(v);
+}
+
 export function addDays(iso: string, n: number) {
   const d = new Date(iso + "T00:00:00Z");
   d.setUTCDate(d.getUTCDate() + n);
@@ -52,7 +59,8 @@ export function daysAgo(ts: string | null) {
   return Math.max(0, Math.floor((Date.now() - Date.parse(ts)) / 86_400_000));
 }
 
-export function startingPrice(v: { rental_mode: string; price_weekday: number | null; price_hourly: number | null }) {
-  if (v.rental_mode === "hourly") return { amount: v.price_hourly, unit: "jam" };
+/** Harga utama di kartu. Saat orang mencari sewa per jam, villa dua cara sewa menampilkan harga per jamnya. */
+export function startingPrice(v: { rental_mode: string; price_weekday: number | null; price_hourly: number | null }, want?: "nightly" | "hourly") {
+  if (v.rental_mode === "hourly" || (want === "hourly" && v.rental_mode === "both")) return { amount: v.price_hourly, unit: "jam" };
   return { amount: v.price_weekday, unit: "malam" };
 }

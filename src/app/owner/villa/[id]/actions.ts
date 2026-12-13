@@ -44,6 +44,17 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
   if (mode !== "hourly" && !priceWeekday) return { error: "Harga weekday wajib untuk sewa per malam." };
   if (mode !== "nightly" && !priceHourly) return { error: "Harga per jam wajib untuk sewa per jam." };
 
+  const openAt = str(form.get("open_time"));
+  const closeAt = str(form.get("close_time"));
+  const minHours = num(form.get("min_hours")) ?? 1;
+  if (mode !== "nightly") {
+    // Tanpa ini tamu melihat daftar jam yang kosong dan tidak bisa memesan.
+    if (!openAt || !closeAt) return { error: "Isi jam buka dan jam tutup untuk sewa per jam." };
+    const span = Number(closeAt.slice(0, 2)) - Number(openAt.slice(0, 2));
+    if (span <= 0) return { error: "Jam tutup harus setelah jam buka, paling malam 23.00." };
+    if (minHours < 1 || minHours > span) return { error: `Minimal jam sewa harus antara 1 dan ${span} jam (sesuai jam buka).` };
+  }
+
   const custom = cleanFacilities(form.getAll("custom_facility").map(String));
   if ("error" in custom) return custom;
 
@@ -55,9 +66,9 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
     ...(mode !== "hourly" && { price_weekday: priceWeekday, price_weekend: num(form.get("price_weekend")) }),
     ...(mode !== "nightly" && {
       price_hourly: priceHourly,
-      min_hours: num(form.get("min_hours")) ?? 1,
-      open_time: str(form.get("open_time")),
-      close_time: str(form.get("close_time")),
+      min_hours: minHours,
+      open_time: openAt,
+      close_time: closeAt,
     }),
     capacity,
     bedrooms: num(form.get("bedrooms")) ?? 1,
@@ -69,6 +80,7 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
   const waRaw = str(form.get("wa_number"));
   const wa = normalizeWa(waRaw);
   if (waRaw && !wa) return { error: "Nomor WhatsApp tidak valid. Contoh: 081234567890" };
+  if (!waRaw && contact) return { error: "Nomor WhatsApp tidak boleh kosong, karena tamu menghubungimu lewat nomor itu." };
   const sensitive: Record<string, unknown> = {};
   const name = str(form.get("name"));
   const address = str(form.get("address"));
@@ -130,6 +142,15 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
   return { ok: note };
 }
 
+export async function cancelChanges(villaId: string): Promise<string | null> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("villa_pending_changes").delete().eq("villa_id", villaId).eq("status", "pending").select("id");
+  revalidatePath(`/owner/villa/${villaId}`);
+  revalidatePath("/owner", "layout");
+  revalidatePath("/admin", "layout");
+  return error ? "Gagal membatalkan. Coba lagi." : data?.length ? null : "Usulan ini sudah diputuskan admin.";
+}
+
 const DRAFT = ["submitted", "rejected"];
 
 export async function deletePhoto(villaId: string, photoId: string): Promise<string | null> {
@@ -153,22 +174,22 @@ export async function deletePhoto(villaId: string, photoId: string): Promise<str
   return null;
 }
 
-export async function setCover(villaId: string, photoId: string): Promise<string> {
+export async function setCover(villaId: string, photoId: string): Promise<{ text: string; ok?: boolean }> {
   const { supabase, profile } = await requireUser();
   const { data: villa } = await supabase.from("villas").select("status").eq("id", villaId).maybeSingle();
-  if (!villa) return "Villa tidak ditemukan.";
+  if (!villa) return { text: "Villa tidak ditemukan." };
   if (profile.role === "admin" || DRAFT.includes(villa.status)) {
     await supabase.from("villa_photos").update({ is_cover: false }).eq("villa_id", villaId).eq("is_cover", true);
     const { error } = await supabase.from("villa_photos").update({ is_cover: true }).eq("id", photoId).eq("villa_id", villaId);
     revalidatePath(`/owner/villa/${villaId}`);
     revalidatePath("/villa/[slug]", "page");
-    return error ? "Gagal mengganti sampul." : "Foto sampul diganti.";
+    return error ? { text: "Gagal mengganti sampul." } : { text: "Foto sampul diganti.", ok: true };
   }
   const { data: waiting } = await supabase.from("villa_pending_changes").select("changes").eq("villa_id", villaId).eq("status", "pending");
-  if ((waiting ?? []).some((w) => (w.changes as Record<string, unknown>).cover_photo_id === photoId)) return "Foto ini sudah diajukan jadi sampul. Tunggu admin ya.";
+  if ((waiting ?? []).some((w) => (w.changes as Record<string, unknown>).cover_photo_id === photoId)) return { text: "Foto ini sudah diajukan jadi sampul. Tunggu admin ya.", ok: true };
   const { error } = await supabase.from("villa_pending_changes").insert({ villa_id: villaId, requested_by: profile.id, changes: { cover_photo_id: photoId } });
   revalidatePath(`/owner/villa/${villaId}`);
-  return error ? "Gagal mengirim usulan." : "Ganti foto sampul menunggu persetujuan admin.";
+  return error ? { text: "Gagal mengirim usulan." } : { text: "Ganti foto sampul menunggu persetujuan admin.", ok: true };
 }
 
 // ------------------------------------------------- Tempat terdekat (lokasi)
@@ -180,7 +201,7 @@ export async function refreshNearby(villaId: string): Promise<string> {
   const { supabase } = await requireUser();
   const { data: v } = await supabase.from("villas").select("latitude, longitude").eq("id", villaId).maybeSingle();
   if (!v) return "Villa tidak ditemukan.";
-  if (v.latitude == null || v.longitude == null) return "Isi titik lokasi (latitude & longitude) dulu.";
+  if (v.latitude == null || v.longitude == null) return "Pilih titik villa di peta dulu, lalu simpan.";
   let places;
   try {
     places = await fetchNearbyFromOSM(v.latitude, v.longitude);

@@ -28,7 +28,7 @@ function FacebookLogo() {
 const LABEL: Record<Provider, string> = { google: "Google", facebook: "Facebook" };
 
 /** Tombol masuk/daftar pakai Google & Facebook. Provider yang belum diaktifkan di Supabase ditandai. */
-export function SocialLogin({ next = "/", verb = "Masuk" }: { next?: string; verb?: string }) {
+export function SocialLogin({ next, verb = "Masuk" }: { next?: string; verb?: string }) {
   const [enabled, setEnabled] = useState<Record<string, boolean> | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -49,7 +49,7 @@ export function SocialLogin({ next = "/", verb = "Masuk" }: { next?: string; ver
     }
     const { error } = await createClient().auth.signInWithOAuth({
       provider: p,
-      options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
+      options: { redirectTo: `${location.origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}` },
     });
     if (error) setMsg(`${verb} dengan ${LABEL[p]} gagal. Coba lagi.`);
   }

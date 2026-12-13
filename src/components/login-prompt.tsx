@@ -9,7 +9,9 @@ import { SocialLogin } from "./social-login";
 /** Pop-up ajakan masuk. Bisa ditutup dengan tombol silang, klik di luar, atau tombol Esc. */
 export function LoginPrompt({ reason, onClose }: { reason: string; onClose: () => void }) {
   const path = usePathname();
-  const next = encodeURIComponent(path || "/");
+  // Tanggal & filter yang sudah dipilih ikut dibawa pulang setelah masuk.
+  const here = (path || "/") + (typeof window === "undefined" ? "" : window.location.search);
+  const next = encodeURIComponent(here);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -40,7 +42,7 @@ export function LoginPrompt({ reason, onClose }: { reason: string; onClose: () =
         </div>
         <h2 id="login-prompt-title" className="text-xl font-extrabold">Masuk ke akunmu</h2>
         <p className="mb-5 mt-1 text-sm text-muted">{reason}</p>
-        <SocialLogin next={path || "/"} />
+        <SocialLogin next={here} />
         <div className="my-4 flex items-center gap-3 text-xs text-muted">
           <span className="h-px flex-1 bg-line" /> atau <span className="h-px flex-1 bg-line" />
         </div>

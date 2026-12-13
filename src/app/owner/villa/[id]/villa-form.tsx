@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { startTransition, useActionState, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { CustomFacilities } from "@/components/custom-facilities";
+import { PriceInput } from "@/components/price-input";
 import { RentalModeSwitches } from "@/components/rental-mode-switches";
 import type { RentalMode } from "@/lib/types";
 import { saveVilla, type SaveState } from "./actions";
@@ -49,7 +50,8 @@ export function VillaForm({
 
   return (
     <form
-      // Bukan action={...}: React mengosongkan isian yang belum tersimpan saat simpan gagal.
+      action={action}
+      // Dikirim sendiri, karena lewat action React mengosongkan isian yang belum tersimpan saat simpan gagal.
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -83,13 +85,13 @@ export function VillaForm({
           onChange={setMode}
           nightly={
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Harga weekday / malam (Rp)"><input name="price_weekday" type="number" min={0} defaultValue={v("price_weekday")} className={input} /></Field>
-              <Field label="Harga weekend / malam (Rp)" hint="Jumat & Sabtu malam. Kosongkan bila sama."><input name="price_weekend" type="number" min={0} defaultValue={v("price_weekend")} className={input} /></Field>
+              <Field label="Harga per malam, Minggu–Kamis"><PriceInput name="price_weekday" defaultValue={v("price_weekday")} className={input} /></Field>
+              <Field label="Harga per malam, Jumat–Sabtu" hint="Kosongkan bila sama."><PriceInput name="price_weekend" defaultValue={v("price_weekend")} className={input} /></Field>
             </div>
           }
           hourly={
             <div className="grid gap-4 sm:grid-cols-4">
-              <Field label="Harga / jam (Rp)"><input name="price_hourly" type="number" min={0} defaultValue={v("price_hourly")} className={input} /></Field>
+              <Field label="Harga per jam"><PriceInput name="price_hourly" defaultValue={v("price_hourly")} className={input} /></Field>
               <Field label="Minimal jam sewa"><input name="min_hours" type="number" min={1} max={24} defaultValue={v("min_hours") || "3"} className={input} /></Field>
               <Field label="Jam buka"><input name="open_time" type="time" step={3600} defaultValue={v("open_time").slice(0, 5) || "08:00"} className={input} /></Field>
               <Field label="Jam tutup"><input name="close_time" type="time" step={3600} defaultValue={v("close_time").slice(0, 5) || "22:00"} className={input} /></Field>

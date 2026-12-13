@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { homeFor } from "@/lib/auth";
 import { safeNext } from "@/lib/safe-next";
 
 /** Menukar kode OAuth/PKCE atau token email menjadi sesi. */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
-  const next = safeNext(searchParams.get("next"));
   const supabase = await createClient();
 
   const code = searchParams.get("code");
@@ -19,5 +19,11 @@ export async function GET(request: NextRequest) {
   } else if (tokenHash && type) {
     ok = !(await supabase.auth.verifyOtp({ token_hash: tokenHash, type })).error;
   }
-  return NextResponse.redirect(`${origin}${ok ? next : "/masuk?error=link"}`);
+  if (!ok) return NextResponse.redirect(`${origin}/masuk?error=link`);
+  let next = safeNext(searchParams.get("next"), "");
+  if (!next) {
+    const { data } = await supabase.auth.getUser();
+    next = data.user ? await homeFor(supabase, data.user.id) : "/";
+  }
+  return NextResponse.redirect(`${origin}${next}`);
 }

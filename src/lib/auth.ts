@@ -26,6 +26,18 @@ export const getSession = cache(async () => {
   return { supabase, user: data.user, profile };
 });
 
+/** Halaman awal sesuai peran; turis biasa kembali ke beranda. */
+export async function homeFor(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  const { data } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
+  return data?.role === "admin" ? "/admin" : data?.role === "owner" ? "/owner" : "/";
+}
+
+/** Untuk halaman masuk/daftar: orang yang sudah masuk tidak perlu melihat formulirnya lagi. */
+export async function skipIfSignedIn(next: string | undefined) {
+  const { user, profile } = await getSession();
+  if (user && profile) redirect(next ?? (profile.role === "admin" ? "/admin" : profile.role === "owner" ? "/owner" : "/"));
+}
+
 export async function requireUser(next = "/owner") {
   const s = await getSession();
   if (!s.user || !s.profile) redirect(`/masuk?next=${encodeURIComponent(next)}`);

@@ -12,13 +12,20 @@ export function AccountMenu() {
 
   useEffect(() => {
     const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
 
-  if (!ready || !viewer) {
+  // Selama status login dibaca, jangan tampilkan "Masuk" ke orang yang sudah masuk.
+  if (!ready) return <span className="h-11 w-20 shrink-0 animate-pulse rounded-full bg-surface" aria-hidden />;
+  if (!viewer) {
     return (
-      <Link href="/masuk" className="rounded-full border border-line px-4 py-2.5 shadow-sm transition hover:shadow-card">
+      <Link href="/masuk" className="shrink-0 rounded-full border border-line px-4 py-2.5 shadow-sm transition hover:shadow-card">
         Masuk
       </Link>
     );
@@ -45,7 +52,7 @@ export function AccountMenu() {
             <LayoutDashboard className="h-4 w-4" />
             {viewer.role === "user" ? "Villa saya" : "Dashboard owner"}
           </Link>
-          <Link href="/akun" className={item} onClick={() => setOpen(false)}><UserRound className="h-4 w-4" /> Akun & kata sandi</Link>
+          <Link href="/akun" className={item} onClick={() => setOpen(false)}><UserRound className="h-4 w-4" /> Akun saya</Link>
           {viewer.role === "admin" && (
             <Link href="/admin" className={item} onClick={() => setOpen(false)}><Shield className="h-4 w-4" /> Panel admin</Link>
           )}

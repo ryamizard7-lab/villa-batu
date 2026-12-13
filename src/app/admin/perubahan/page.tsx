@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { photoUrl } from "@/lib/format";
 import { Card } from "@/components/dash-shell";
+import { ConfirmButton } from "@/components/confirm-button";
 import { requireAdmin } from "@/lib/auth";
 import { decideChange } from "../actions";
 import { btn, btnDanger, fmtTs, Flash, PageTitle } from "../ui";
@@ -46,7 +47,7 @@ export default async function Changes({ searchParams }: PageProps<"/admin/peruba
           const cur: Record<string, unknown> = { ...v, wa_number: contact?.wa_number };
           return (
             <Card key={c.id} title={v?.name ?? "Villa"} action={<span className="text-sm text-muted">{fmtTs(c.created_at)}</span>}>
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-sm">
                 <thead className="text-left text-xs uppercase text-muted"><tr><th className="py-1">Kolom</th><th>Sekarang</th><th>Diusulkan</th></tr></thead>
                 <tbody>
                   {Object.entries(c.changes as Record<string, unknown>).map(([k, val]) => (
@@ -57,10 +58,15 @@ export default async function Changes({ searchParams }: PageProps<"/admin/peruba
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
+              {"latitude" in (c.changes as object) || "longitude" in (c.changes as object) ? (
+                <p className="mt-2 text-sm">
+                  <a className="text-brand-700 underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${(c.changes as Record<string, unknown>).latitude ?? cur.latitude},${(c.changes as Record<string, unknown>).longitude ?? cur.longitude}`}>Lihat titik usulan di Google Maps</a>
+                </p>
+              ) : null}
               <div className="mt-4 flex gap-2">
                 <form action={decideChange.bind(null, c.id, true)}><button className={btn}>Setujui & terapkan</button></form>
-                <form action={decideChange.bind(null, c.id, false)}><button className={btnDanger}>Tolak</button></form>
+                <form action={decideChange.bind(null, c.id, false)}><ConfirmButton className={btnDanger} message="Tolak usulan ini? Villa tetap memakai data lama.">Tolak</ConfirmButton></form>
               </div>
             </Card>
           );

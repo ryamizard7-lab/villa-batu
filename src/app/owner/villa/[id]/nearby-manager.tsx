@@ -23,14 +23,14 @@ export function NearbyManager({ villaId, places, hasCoords }: { villaId: string;
         <button
           type="button"
           disabled={pending || !hasCoords}
-          title={hasCoords ? undefined : "Isi latitude & longitude dulu"}
+          title={hasCoords ? undefined : "Pilih titik villa di peta dulu, lalu simpan"}
           onClick={() => start(async () => setMsg(await refreshNearby(villaId)))}
           className="flex items-center gap-2 rounded-full border border-brand-600 px-4 py-2.5 text-sm font-semibold text-brand-800 disabled:opacity-50"
         >
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPinned className="h-4 w-4" />} Ambil otomatis dari peta
         </button>
       </div>
-      {msg && <p className="mb-3 text-sm font-semibold text-brand-800" role="status">{msg}</p>}
+      {msg && <p className={`mb-3 text-sm font-semibold ${/^(Gagal|Isi|Pilih|Server|Villa tidak)/.test(msg) ? "text-red-600" : "text-brand-800"}`} role="status">{msg}</p>}
 
       {NEARBY_CATEGORIES.map((c) => {
         const items = places.filter((p) => p.category === c.value);
@@ -69,8 +69,8 @@ export function NearbyManager({ villaId, places, hasCoords }: { villaId: string;
         <select name="category" className={field} aria-label="Kategori">
           {NEARBY_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
-        <input name="name" required maxLength={120} placeholder="Nama tempat, mis. Warung Bu Sri" className={`${field} min-w-52 flex-1`} />
-        <input name="distance" required inputMode="decimal" placeholder="Jarak" className={`${field} w-24`} />
+        <input name="name" required maxLength={120} placeholder="Nama tempat, mis. Warung Bu Sri" aria-label="Nama tempat" className={`${field} min-w-52 flex-1`} />
+        <input name="distance" required inputMode="decimal" placeholder="Jarak" aria-label="Jarak" className={`${field} w-24`} />
         <select name="unit" className={field} aria-label="Satuan"><option value="m">m</option><option value="km">km</option></select>
         <button disabled={pending} className="rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Tambah</button>
       </form>

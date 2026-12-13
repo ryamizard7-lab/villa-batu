@@ -15,8 +15,9 @@ const groups = [
   {
     title: "Untuk owner",
     links: [
-      ["/untuk-owner", "Daftarkan villa"],
-      ["/masuk", "Masuk dashboard"],
+      ["/untuk-owner", "Info & paket"],
+      ["/daftar-villa", "Daftarkan villa"],
+      ["/owner", "Dashboard owner"],
     ],
   },
   {

@@ -1,7 +1,7 @@
 import { BadgeCheck, Camera, ClipboardList, FileCheck2, UserPlus } from "lucide-react";
 
 export const REGISTRATION_STEPS = [
-  { icon: UserPlus, title: "Buat akun", body: "Daftar pakai email, Google, atau Facebook. Gratis, 1 menit." },
+  { icon: UserPlus, title: "Buat akun", body: "Daftar pakai email atau Google. Gratis, 1 menit." },
   { icon: ClipboardList, title: "Isi data villa", body: "Nama, lokasi, harga, kapasitas, fasilitas, dan nomor WhatsApp. Ada panduan langkah demi langkah." },
   { icon: FileCheck2, title: "Unggah dokumen", body: "Foto KTP, selfie dengan KTP, dan bukti kepemilikan atau izin kelola. Hanya admin yang bisa melihat." },
   { icon: Camera, title: "Tambah foto villa", body: "Unggah foto terbaik dari HP. Sesuai paket, maksimal 10–30 foto." },

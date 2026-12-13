@@ -1,7 +1,15 @@
 import { requireAdmin } from "@/lib/auth";
-import { PageTitle } from "../ui";
+import { PageTitle, statusLabel } from "../ui";
 
 export const metadata = { title: "Aktivitas" };
+
+/** {"status":"published"} menjadi "status: Tayang". */
+function detail(v: unknown) {
+  if (!v || typeof v !== "object") return v == null ? "" : String(v);
+  return Object.entries(v)
+    .map(([k, x]) => `${k.replaceAll("_", " ")}: ${k === "status" ? statusLabel(String(x)) : x === true ? "ya" : x === false ? "tidak" : x === null ? "kosong" : typeof x === "object" ? JSON.stringify(x) : x}`)
+    .join(" · ");
+}
 
 export default async function Activity() {
   const { supabase } = await requireAdmin();
@@ -21,11 +29,12 @@ export default async function Activity() {
                 <td className="whitespace-nowrap p-3">{new Date(d.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })}</td>
                 <td className="p-3">{name.get(d.admin_id) ?? "—"}</td>
                 <td className="p-3 font-semibold">{d.action.replaceAll("_", " ")}</td>
-                <td className="max-w-md break-words p-3 text-xs text-muted">{d.new_value ? JSON.stringify(d.new_value) : d.target_id}</td>
+                <td className="max-w-md break-words p-3 text-xs text-muted">{detail(d.new_value) || d.target_id}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        {(data ?? []).length === 0 && <p className="p-6 text-center text-sm text-muted">Belum ada tindakan yang tercatat.</p>}
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PriceInput } from "@/components/price-input";
 import { RentalModeSwitches } from "@/components/rental-mode-switches";
 import type { RentalMode } from "@/lib/types";
 
@@ -13,8 +14,8 @@ export function ModeFields() {
       <RentalModeSwitches
         mode={mode}
         onChange={setMode}
-        nightly={<label className="block text-sm font-semibold">Harga weekday / malam (Rp)<input name="price_weekday" type="number" min={1} required className={field} /></label>}
-        hourly={<label className="block text-sm font-semibold">Harga / jam (Rp)<input name="price_hourly" type="number" min={1} required className={field} /></label>}
+        nightly={<label className="block text-sm font-semibold">Harga per malam, Minggu–Kamis<PriceInput name="price_weekday" required className={field} /></label>}
+        hourly={<label className="block text-sm font-semibold">Harga per jam<PriceInput name="price_hourly" required className={field} /></label>}
       />
     </>
   );

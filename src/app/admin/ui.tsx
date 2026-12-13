@@ -1,8 +1,16 @@
 import { cn } from "@/lib/format";
 
+/** Pesan yang berarti aksinya tidak jadi; ditampilkan merah supaya tidak terbaca sebagai berhasil. */
+const FAILED = /gagal|belum bisa|belum pernah|belum terdaftar|tidak |wajib|^isi |^sudah ada|sudah (penuh|dihapus|diputuskan)/i;
+
 export function Flash({ pesan }: { pesan?: string | string[] }) {
   if (!pesan || Array.isArray(pesan)) return null;
-  return <p className="mb-4 rounded-xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-800" role="status">{pesan}</p>;
+  const bad = FAILED.test(pesan);
+  return (
+    <p className={cn("mb-4 rounded-xl px-4 py-3 text-sm font-semibold", bad ? "bg-red-50 text-red-700" : "bg-brand-50 text-brand-800")} role={bad ? "alert" : "status"}>
+      {pesan}
+    </p>
+  );
 }
 
 export function PageTitle({ children, sub }: { children: React.ReactNode; sub?: string }) {
@@ -53,6 +61,6 @@ export const fmtTs = (ts: string | null) =>
   ts ? new Date(ts).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }) : "—";
 
 export const input = "rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-brand-600";
-export const btn = "rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
+export const btn = "rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50";
 export const btnGhost = "rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-surface";
 export const btnDanger = "rounded-full border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50";

@@ -58,8 +58,12 @@ export function OwnerCalendar({ villa, slots }: { villa: Villa; slots: Slot[] })
   }
   const sb = createClient();
 
+  const ICAL = "Tanggal ini terisi dari kalender Airbnb/Booking.com. Batalkan di sana, nanti di sini ikut kosong.";
+
   function toggleDay(d: string) {
     const existing = full.get(d);
+    // Dihapus di sini pun akan muncul lagi saat sinkron berikutnya.
+    if (existing?.source === "ical") return setErr(ICAL);
     if (existing) run(async () => sb.from("availability").delete().eq("id", existing.id));
     else run(async () => sb.from("availability").insert({ villa_id: villa.id, date: d, source }));
   }
@@ -72,7 +76,12 @@ export function OwnerCalendar({ villa, slots }: { villa: Villa; slots: Slot[] })
       const rows = days.filter((d) => !full.has(d)).map((d) => ({ villa_id: villa.id, date: d, source }));
       run(async () => (rows.length ? sb.from("availability").insert(rows) : { error: null }));
     } else {
-      const ids = days.map((d) => full.get(d)?.id).filter(Boolean) as string[];
+      const rows = days.map((d) => full.get(d)).filter((s) => s !== undefined);
+      const ids = rows.filter((s) => s.source !== "ical").map((s) => s.id);
+      if (rows.length && !ids.length) {
+        setRangeStart(null);
+        return setErr(ICAL);
+      }
       run(async () => (ids.length ? sb.from("availability").delete().in("id", ids) : { error: null }));
     }
     setRangeStart(null);
@@ -121,8 +130,9 @@ export function OwnerCalendar({ villa, slots }: { villa: Villa; slots: Slot[] })
               type="button"
               disabled={past || pending}
               onClick={() => {
+                setErr(null);
                 if (hourly && !rangeMode) {
-                  setSelected(d);
+                  setSelected(selected === d ? null : d);
                   return;
                 }
                 if (!rangeMode) toggleDay(d);
@@ -139,6 +149,7 @@ export function OwnerCalendar({ villa, slots }: { villa: Villa; slots: Slot[] })
                 selected === d && "ring-2 ring-brand-600",
               )}
               aria-pressed={isFull}
+              aria-label={`${formatDateID(d)}${isFull ? ", terisi" : hasSlots ? ", sebagian jam terisi" : ", kosong"}`}
             >
               {Number(d.slice(8))}
               {isFull && <span className="text-[10px] font-normal">{full.get(d)!.source === "ical" ? "iCal" : "Terisi"}</span>}
@@ -195,6 +206,9 @@ export function OwnerCalendar({ villa, slots }: { villa: Villa; slots: Slot[] })
               type="button"
               disabled={!slotStart || !slotEnd || slotEnd <= slotStart || pending}
               onClick={() => {
+                if (full.has(selected)) return setErr("Tanggal ini sudah terisi seharian.");
+                if ((partial.get(selected) ?? []).some((s) => s.start_time!.slice(0, 5) < slotEnd && s.end_time!.slice(0, 5) > slotStart))
+                  return setErr("Jam itu bertabrakan dengan slot yang sudah terisi.");
                 run(async () => sb.from("availability").insert({ villa_id: villa.id, date: selected, start_time: slotStart, end_time: slotEnd, source }));
                 setSlotStart("");
                 setSlotEnd("");

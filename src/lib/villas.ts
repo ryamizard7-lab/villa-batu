@@ -1,7 +1,8 @@
 import "server-only";
 import { publicClient } from "./supabase/public";
 import type { BookedSlot, Facility, PublicVilla, SpecialPrice, VillaPhoto, VillaReview } from "./types";
-import { addDays, areaLabel, daysAgo, todayWIB } from "./format";
+import { addDays, areaLabel, daysAgo, isDate, startingPrice, todayWIB } from "./format";
+
 export type NearbyRow = { id: string; category: string; name: string; distance_m: number };
 
 export type VillaFilters = {
@@ -18,24 +19,27 @@ export type VillaFilters = {
   sort?: "rekomendasi" | "termurah" | "kapasitas" | "rating";
 };
 
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
-
 export function parseFilters(sp: Record<string, string | string[] | undefined>): VillaFilters {
   const s = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
   const n = (k: string) => {
     const v = Number(s(k));
     return Number.isFinite(v) && v > 0 ? v : undefined;
   };
-  const checkIn = s("checkin");
-  const checkOut = s("checkout");
+  // Tanggal yang salah ketik atau sudah lewat diabaikan, bukan membuat halaman eror.
+  const ci = s("checkin");
+  const co = s("checkout");
+  const checkIn = isDate(ci) && ci >= todayWIB() ? ci : undefined;
+  const checkOut = checkIn && isDate(co) && co > checkIn ? co : undefined;
+  const [lo, hi] = [n("min"), n("max")];
+  const flip = lo != null && hi != null && lo > hi;
   const sort = s("urut");
   return {
     area: ["batu", "bumiaji", "junrejo"].includes(s("area") ?? "") ? s("area") : undefined,
-    min: n("min"),
-    max: n("max"),
+    min: flip ? hi : lo,
+    max: flip ? lo : hi,
     guests: n("tamu"),
-    checkIn: checkIn && ISO.test(checkIn) ? checkIn : undefined,
-    checkOut: checkOut && ISO.test(checkOut) ? checkOut : undefined,
+    checkIn,
+    checkOut,
     facilities: s("fasilitas")?.split(",").filter(Boolean),
     q: s("q")?.trim().slice(0, 100) || undefined,
     bedrooms: n("kamar"),
@@ -67,7 +71,7 @@ export async function listVillas(f: VillaFilters = {}) {
   if (error) throw error;
   let villas = (data ?? []) as unknown as PublicVilla[];
 
-  const price = (v: PublicVilla) => (v.rental_mode === "hourly" ? v.price_hourly : v.price_weekday) ?? 0;
+  const price = (v: PublicVilla) => startingPrice(v, f.mode).amount ?? 0;
   if (f.min) villas = villas.filter((v) => price(v) >= f.min!);
   if (f.max) villas = villas.filter((v) => price(v) <= f.max!);
 
@@ -87,11 +91,12 @@ export async function listVillas(f: VillaFilters = {}) {
       p_from: f.checkIn,
       p_to: addDays(checkOut, -1),
     });
-    const blocked = new Set(
-      ((taken ?? []) as (BookedSlot & { villa_id: string })[])
-        .filter((t) => t.start_time === null)
-        .map((t) => t.villa_id),
-    );
+    const rows = (taken ?? []) as (BookedSlot & { villa_id: string })[];
+    const full = new Set(rows.filter((t) => t.start_time === null).map((t) => t.villa_id));
+    const any = new Set(rows.map((t) => t.villa_id));
+    // Menginap butuh sehari penuh, jadi hari yang sebagian jamnya terisi ikut dianggap penuh (sama dengan form booking).
+    const blocked = { has: (id: string) => full.has(id) || (f.mode !== "hourly" && any.has(id) && byId.get(id)?.rental_mode !== "hourly") };
+    const byId = new Map(villas.map((v) => [v.id, v]));
     // Kalender basi > 30 hari tidak ikut filter tanggal (FR-19).
     villas = villas.filter((v) => !blocked.has(v.id) && (daysAgo(v.calendar_confirmed_at) ?? 999) <= 30);
   }
@@ -106,7 +111,8 @@ export async function listVillas(f: VillaFilters = {}) {
   const stale = (v: PublicVilla) => ((daysAgo(v.calendar_confirmed_at) ?? 999) > 14 ? 1 : 0);
   switch (f.sort) {
     case "termurah":
-      villas.sort((a, b) => price(a) - price(b));
+      // Harga per jam tidak sebanding dengan per malam, jadi villa khusus per jam ditaruh di belakang.
+      villas.sort((a, b) => Number(f.mode !== "hourly" && a.rental_mode === "hourly") - Number(f.mode !== "hourly" && b.rental_mode === "hourly") || price(a) - price(b));
       break;
     case "kapasitas":
       villas.sort((a, b) => b.capacity - a.capacity);

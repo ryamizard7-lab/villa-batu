@@ -3,6 +3,7 @@ import { AuthForm, AuthLink } from "@/components/auth-form";
 import { SocialLogin } from "@/components/social-login";
 import { signIn } from "../actions";
 import { safeNext } from "@/lib/safe-next";
+import { skipIfSignedIn } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Masuk", robots: { index: false } };
 
@@ -12,7 +13,9 @@ const ERR: Record<string, string> = {
 
 export default async function MasukPage({ searchParams }: PageProps<"/masuk">) {
   const sp = await searchParams;
-  const next = safeNext(typeof sp.next === "string" ? sp.next : undefined, "/");
+  // Tanpa ?next=, tujuan setelah masuk mengikuti peran (admin/owner ke dashboard, turis ke beranda).
+  const next = safeNext(typeof sp.next === "string" ? sp.next : undefined, "") || undefined;
+  await skipIfSignedIn(next);
   const err = typeof sp.error === "string" ? ERR[sp.error] : undefined;
 
   return (
@@ -35,7 +38,7 @@ export default async function MasukPage({ searchParams }: PageProps<"/masuk">) {
       />
       <div className="mt-6 flex justify-between text-sm">
         <AuthLink href="/lupa-sandi">Lupa kata sandi?</AuthLink>
-        <AuthLink href={`/daftar${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`}>Buat akun</AuthLink>
+        <AuthLink href={`/daftar${next ? `?next=${encodeURIComponent(next)}` : ""}`}>Buat akun</AuthLink>
       </div>
     </>
   );

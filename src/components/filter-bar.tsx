@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/format";
+import { PriceInput } from "./price-input";
 import type { Facility } from "@/lib/types";
 
 const SORTS = [
@@ -26,7 +27,7 @@ const SECTIONS = [
   ["f-area", "Area"],
   ["f-harga", "Harga"],
   ["f-tamu", "Tamu & kamar"],
-  ["f-mode", "Mode sewa"],
+  ["f-mode", "Cara sewa"],
   ["f-fasilitas", "Fasilitas"],
 ] as const;
 
@@ -193,9 +194,9 @@ export function FilterBar({ facilities }: { facilities: Facility[] }) {
                   <h3 className="mb-1 font-bold">Batas harga</h3>
                   <p className="mb-3 text-xs text-muted">Per malam (atau per jam untuk sewa per jam)</p>
                   <div className="mb-3 flex items-center gap-2">
-                    <input type="number" inputMode="numeric" placeholder="MIN" value={s.min} onChange={(e) => set("min", e.target.value)} className="w-full rounded-xl border border-line px-3 py-2.5 text-center text-sm" aria-label="Harga minimum" />
+                    <PriceInput placeholder="Minimum" value={s.min} onChange={(v) => set("min", v)} className="w-full rounded-xl border border-line px-3 py-2.5 text-sm" aria-label="Harga minimum" />
                     <span className="text-muted">—</span>
-                    <input type="number" inputMode="numeric" placeholder="MAKS" value={s.max} onChange={(e) => set("max", e.target.value)} className="w-full rounded-xl border border-line px-3 py-2.5 text-center text-sm" aria-label="Harga maksimum" />
+                    <PriceInput placeholder="Maksimum" value={s.max} onChange={(v) => set("max", v)} className="w-full rounded-xl border border-line px-3 py-2.5 text-sm" aria-label="Harga maksimum" />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     {PRICES.map(([lo, hi, l]) => (
@@ -207,21 +208,29 @@ export function FilterBar({ facilities }: { facilities: Facility[] }) {
                 <section id="f-tamu">
                   <h3 className="mb-3 font-bold">Tamu & kamar</h3>
                   <p className="mb-2 text-sm text-muted">Jumlah tamu minimal</p>
-                  <div className="mb-4 flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {["", "10", "20", "30", "50"].map((v) => (
                       <button key={v} type="button" onClick={() => set("tamu", v)} className={chip(s.tamu === v)}>{v ? `${v}+ orang` : "Berapa saja"}</button>
                     ))}
                   </div>
-                  <p className="mb-2 text-sm text-muted">Kamar tidur minimal</p>
+                  <label className="mt-3 flex items-center gap-2 text-sm">
+                    Jumlah lain
+                    <input type="number" min={1} max={200} inputMode="numeric" value={s.tamu} onChange={(e) => set("tamu", e.target.value)} className="w-24 rounded-xl border border-line px-3 py-2.5 text-center outline-none focus:border-brand-600" /> orang
+                  </label>
+                  <p className="mb-2 mt-5 text-sm text-muted">Kamar tidur minimal</p>
                   <div className="flex flex-wrap gap-2">
                     {["", "2", "3", "4", "6"].map((v) => (
                       <button key={v} type="button" onClick={() => set("kamar", v)} className={chip(s.kamar === v)}>{v ? `${v}+ kamar` : "Berapa saja"}</button>
                     ))}
                   </div>
+                  <label className="mt-3 flex items-center gap-2 text-sm">
+                    Jumlah lain
+                    <input type="number" min={1} max={50} inputMode="numeric" value={s.kamar} onChange={(e) => set("kamar", e.target.value)} className="w-24 rounded-xl border border-line px-3 py-2.5 text-center outline-none focus:border-brand-600" /> kamar
+                  </label>
                 </section>
 
                 <section id="f-mode">
-                  <h3 className="mb-3 font-bold">Mode sewa</h3>
+                  <h3 className="mb-3 font-bold">Cara sewa</h3>
                   <div className="flex flex-wrap gap-2">
                     {[["", "Semua"], ["nightly", "Per malam"], ["hourly", "Per jam"]].map(([v, l]) => (
                       <button key={v} type="button" onClick={() => set("mode", v)} className={chip(s.mode === v)}>{l}</button>
@@ -256,7 +265,9 @@ export function FilterBar({ facilities }: { facilities: Facility[] }) {
               <button
                 type="button"
                 onClick={() => {
-                  push(s);
+                  // Harga terbalik (min lebih besar dari maks) ditukar, bukan menghasilkan daftar kosong.
+                  const flip = s.min && s.max && Number(s.min) > Number(s.max);
+                  push({ ...s, ...(flip && { min: s.max, max: s.min }), tamu: Number(s.tamu) > 0 ? s.tamu : "", kamar: Number(s.kamar) > 0 ? s.kamar : "" });
                   setOpen(false);
                 }}
                 className="rounded-full bg-brand-600 py-3 font-semibold text-white hover:bg-brand-700"

@@ -56,7 +56,7 @@ export function HeaderSearch() {
   const [q, setQ] = useState("");
   const [items, setItems] = useState<Item[] | null>(null);
   const [facs, setFacs] = useState<Fac[]>([]);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(-1); // -1 = belum memilih saran
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
 
@@ -159,7 +159,7 @@ export function HeaderSearch() {
   function close() {
     setOpen(false);
     setQ("");
-    setActive(0);
+    setActive(-1);
   }
   function goVilla(slug: string) {
     close();
@@ -179,7 +179,9 @@ export function HeaderSearch() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (q.trim() && results[active] && norm(results[active].name).startsWith(norm(q))) goVilla(results[active].slug);
+              // Enter langsung ke villa hanya bila sarannya dipilih atau namanya diketik lengkap.
+              const pick = results[active] ?? results.find((v) => norm(v.name) === norm(q));
+              if (pick) goVilla(pick.slug);
               else goSearch();
             }}
             className="flex h-10 items-stretch overflow-hidden rounded-xl border border-[#dfe5e1] bg-white transition-colors focus-within:border-brand-500 sm:h-11"
@@ -200,7 +202,7 @@ export function HeaderSearch() {
               value={q}
               onChange={(e) => {
                 setQ(e.target.value);
-                setActive(0);
+                setActive(-1);
               }}
               onKeyDown={(e) => {
                 if (e.key === "ArrowDown") {
@@ -208,13 +210,15 @@ export function HeaderSearch() {
                   setActive((a) => Math.min(a + 1, results.length - 1));
                 } else if (e.key === "ArrowUp") {
                   e.preventDefault();
-                  setActive((a) => Math.max(a - 1, 0));
+                  setActive((a) => Math.max(a - 1, -1));
                 }
               }}
               aria-label="Cari nama villa atau fasilitas"
               role="combobox"
-              aria-expanded={results.length > 0}
+              aria-expanded={open}
               aria-controls="saran-villa"
+              aria-autocomplete="list"
+              aria-activedescendant={results[active] ? `saran-${results[active].slug}` : undefined}
               onFocus={() => setOpen(true)}
               className="min-w-0 flex-1 bg-transparent pl-3 pr-1 text-sm outline-none sm:pl-4 sm:text-[15px]"
             />
@@ -222,7 +226,11 @@ export function HeaderSearch() {
             {q && (
               <button
                 type="button"
-                onClick={() => setQ("")}
+                onClick={() => {
+                  setQ("");
+                  setActive(-1);
+                  input.current?.focus();
+                }}
                 className="mr-1 grid h-8 min-h-0! min-w-0! w-8 self-center place-items-center rounded-full text-muted hover:bg-surface"
                 aria-label="Hapus teks"
               >
@@ -287,7 +295,7 @@ export function HeaderSearch() {
                 </li>
               )}
               {results.map((v, i) => (
-                <li key={v.slug} role="option" aria-selected={i === active}>
+                <li key={v.slug} id={`saran-${v.slug}`} role="option" aria-selected={i === active}>
                   <button
                     type="button"
                     onMouseEnter={() => setActive(i)}

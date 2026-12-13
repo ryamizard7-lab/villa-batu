@@ -27,7 +27,7 @@ export default async function AdminVillas({ searchParams }: PageProps<"/admin/vi
       </div>
       <Flash pesan={pesan} />
       <form className="mb-4 flex flex-wrap gap-2">
-        <input name="q" defaultValue={typeof q === "string" ? q : ""} placeholder="Cari nama villa" className={input} />
+        <input name="q" defaultValue={typeof q === "string" ? q : ""} placeholder="Cari nama villa" aria-label="Cari nama villa" className={input} />
         <select name="status" defaultValue={typeof status === "string" ? status : ""} className={input}>
           <option value="">Semua status</option>
           {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
@@ -54,7 +54,7 @@ export default async function AdminVillas({ searchParams }: PageProps<"/admin/vi
                     <div className="flex flex-wrap items-center gap-2">
                       <Link href={`/owner/villa/${v.id}`} className="text-brand-700 underline">Edit</Link>
                       <Link href={`/owner/villa/${v.id}/kalender`} className="text-brand-700 underline">Kalender</Link>
-                      {shown && <Link href={`/villa/${v.slug}`} className="text-brand-700 underline">Lihat</Link>}
+                      {shown && <Link href={`/villa/${v.slug}`} target="_blank" className="text-brand-700 underline">Lihat</Link>}
                       {v.status === "submitted" && <Link href="/admin/acc" className="text-brand-700 underline">Proses ACC</Link>}
                       {v.approved_at && v.status !== "submitted" && (
                         <form action={setVillaStatus.bind(null, v.id)}>
@@ -79,6 +79,7 @@ export default async function AdminVillas({ searchParams }: PageProps<"/admin/vi
             })}
           </tbody>
         </table>
+        {(villas ?? []).length === 0 && <p className="p-6 text-center text-sm text-muted">Tidak ada villa yang cocok.</p>}
       </div>
     </div>
   );

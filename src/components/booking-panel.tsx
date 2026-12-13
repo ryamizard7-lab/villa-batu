@@ -5,7 +5,7 @@ import { AlertCircle, Loader2, MessageCircle } from "lucide-react";
 import { AvailabilityCalendar } from "./availability-calendar";
 import { createClient } from "@/lib/supabase/client";
 import { attribution, device, sendToAnalytics, sessionId, track, visitorId } from "@/lib/tracking";
-import { cn, daysBetween, formatDateID, rupiah, todayWIB } from "@/lib/format";
+import { cn, daysBetween, formatDateID, isDate, rupiah, todayWIB } from "@/lib/format";
 import { estimateHourly, estimateNightly } from "@/lib/pricing";
 import type { BookedSlot, PublicVilla, SpecialPrice } from "@/lib/types";
 import { siteConfig } from "@/config/site";
@@ -17,7 +17,7 @@ type Props = {
   >;
   booked: BookedSlot[];
   specials: SpecialPrice[];
-  initial: { checkIn?: string; checkOut?: string; guests?: number };
+  initial: { checkIn?: string; checkOut?: string; guests?: number; mode?: string };
 };
 
 const ERRORS: Record<string, string> = {
@@ -48,7 +48,7 @@ function hourList(open: string, close: string) {
 export function BookingPanel({ villa, booked, specials, initial }: Props) {
   const canNightly = villa.rental_mode !== "hourly";
   const canHourly = villa.rental_mode !== "nightly";
-  const [mode, setMode] = useState<"nightly" | "hourly">(canNightly ? "nightly" : "hourly");
+  const [mode, setMode] = useState<"nightly" | "hourly">(canNightly && !(canHourly && initial.mode === "hourly") ? "nightly" : "hourly");
 
   const fullDays = useMemo(() => new Set(booked.filter((b) => !b.start_time).map((b) => b.date)), [booked]);
   // Sewa per malam butuh sehari penuh, jadi tanggal yang sebagian jamnya terisi juga tidak bisa dipilih.
@@ -56,9 +56,11 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
   const bookedNights = mode === "nightly" ? anyBooked : fullDays;
 
   const validInitial =
-    initial.checkIn && initial.checkIn >= todayWIB() && !bookedNights.has(initial.checkIn) ? initial.checkIn : null;
+    isDate(initial.checkIn) && initial.checkIn >= todayWIB() && !bookedNights.has(initial.checkIn) ? initial.checkIn : null;
   const [start, setStart] = useState<string | null>(validInitial);
-  const [end, setEnd] = useState<string | null>(validInitial && initial.checkOut && initial.checkOut > validInitial ? initial.checkOut : null);
+  const [end, setEnd] = useState<string | null>(
+    mode === "nightly" && validInitial && isDate(initial.checkOut) && initial.checkOut > validInitial ? initial.checkOut : null,
+  );
   const [hourStart, setHourStart] = useState("");
   const [hourEnd, setHourEnd] = useState("");
   const [arrival, setArrival] = useState("14:00");
@@ -67,6 +69,7 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hint, setHint] = useState(false);
 
   const open = hhmm(villa.open_time, "08:00");
   const close = hhmm(villa.close_time, "22:00");
@@ -100,6 +103,8 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
   function onDates(s: string | null, e: string | null) {
     setStart(s);
     setEnd(e);
+    setHourStart("");
+    setHourEnd("");
     setError(null);
     if (mode === "nightly" && s && e) {
       const taken = Array.from(bookedNights).some((d) => d >= s && d < e);
@@ -108,26 +113,49 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
   }
 
   const g = Number(guests);
-  const ready =
-    name.trim().length >= 2 &&
-    g >= 1 &&
-    g <= villa.capacity &&
-    (mode === "nightly"
-      ? Boolean(start && end && !rangeHasBooked && !overMax)
-      : Boolean(start && hourStart && hourEnd && hours >= minHours && !overlaps(hourStart, hourEnd) && !isPast(hourStart)));
+  /** Hal pertama yang masih kurang; null berarti siap kirim. */
+  const missing: string | null =
+    mode === "nightly"
+      ? !start
+        ? "Pilih tanggal check-in dulu di kalender."
+        : !end
+          ? "Pilih tanggal check-out di kalender."
+          : rangeHasBooked
+            ? "Ada tanggal yang sudah terisi, coba tanggal lain."
+            : overMax
+              ? "Maksimal 30 malam sekali pesan."
+              : null
+      : !start
+        ? "Pilih tanggal dulu di kalender."
+        : !hourStart || !hourEnd
+          ? "Pilih jam mulai dan jam selesai."
+          : hours < minHours || overlaps(hourStart, hourEnd) || isPast(hourStart)
+            ? "Jam itu tidak bisa dipakai, pilih jam lain."
+            : null;
+  const missingForm =
+    missing ??
+    (!Number.isInteger(g) || g < 1
+      ? "Isi jumlah tamu."
+      : g > villa.capacity
+        ? `Maksimal ${villa.capacity} orang untuk villa ini.`
+        : name.trim().length < 2
+          ? "Isi nama pemesan (minimal 2 huruf)."
+          : null);
 
   function buildMessage(code: string) {
     const nm = name.trim();
     const catatan = note.trim() || "-";
     if (mode === "nightly") {
-      return `Hai, kami menemukan villa ${villa.name} di ${siteConfig.name}. Kami ingin booking: check-in ${formatDateID(start!)}, check-out ${formatDateID(end!)}, perkiraan datang jam ${arrival}, ${g} orang, atas nama ${nm}. Catatan: ${catatan}. Apakah tersedia? (Kode ${code})`;
+      return `Hai, kami menemukan villa ${villa.name} di ${siteConfig.name}. Kami ingin booking: check-in ${formatDateID(start!)}, check-out ${formatDateID(end!)}, ${arrival ? `perkiraan datang jam ${arrival}` : "jam datang menyusul"}, ${g} orang, atas nama ${nm}. Catatan: ${catatan}. Apakah tersedia? (Kode ${code})`;
     }
     return `Hai, kami menemukan villa ${villa.name} di ${siteConfig.name}. Kami ingin booking per jam: tanggal ${formatDateID(start!)}, jam ${hourStart}–${hourEnd} (${hours} jam), ${g} orang, atas nama ${nm}. Catatan: ${catatan}. Apakah tersedia? (Kode ${code})`;
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!ready || busy) return;
+    if (busy) return;
+    setHint(Boolean(missingForm));
+    if (missingForm) return;
     setBusy(true);
     setError(null);
     track("klik_wa", villa.id);
@@ -140,7 +168,7 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
         p_check_out: mode === "nightly" ? end : null,
         p_start: mode === "hourly" ? hourStart : null,
         p_end: mode === "hourly" ? hourEnd : null,
-        p_arrival: mode === "nightly" ? arrival : hourStart,
+        p_arrival: mode === "nightly" ? arrival || null : hourStart,
         p_guests: g,
         p_session: sessionId(),
         p_visitor: visitorId(),
@@ -168,11 +196,11 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
     }
   }
 
-  const inputCls = "w-full rounded-xl border border-line px-3 py-2.5 text-sm outline-none focus:border-brand-600";
+  const inputCls = "w-full rounded-xl border border-line px-3 py-2.5 text-base outline-none sm:text-sm focus:border-brand-600";
   const price = mode === "hourly" ? villa.price_hourly : villa.price_weekday;
 
   return (
-    <form id="booking" onSubmit={submit} className="space-y-5 rounded-card border border-line bg-white p-5 shadow-float">
+    <form id="booking" onSubmit={submit} noValidate className="scroll-mt-32 space-y-5 rounded-card border border-line bg-white p-5 shadow-float">
       <div>
         <p className="text-xl">
           <span className="font-extrabold">{rupiah(price)}</span>
@@ -191,7 +219,10 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
               key={m}
               type="button"
               onClick={() => {
+                if (m === mode) return;
                 setMode(m);
+                setHint(false);
+                setError(null);
                 setStart(null);
                 setEnd(null);
                 setHourStart("");
@@ -222,11 +253,16 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
           onChange={onDates}
         />
         {start && (
-          <p className="mt-2 text-sm">
-            {mode === "nightly"
-              ? `${formatDateID(start)}${end ? ` → ${formatDateID(end)} · ${daysBetween(start, end)} malam` : ""}`
-              : formatDateID(start)}
-          </p>
+          <div className="mt-2 flex items-center justify-between gap-3 text-sm">
+            <p>
+              {mode === "nightly"
+                ? `${formatDateID(start)}${end ? ` sampai ${formatDateID(end)} · ${daysBetween(start, end)} malam` : ""}`
+                : formatDateID(start)}
+            </p>
+            <button type="button" onClick={() => onDates(null, null)} className="shrink-0 font-semibold text-brand-700 underline">
+              Hapus tanggal
+            </button>
+          </div>
         )}
         {rangeHasBooked && (
           <p className="mt-2 flex items-start gap-2 rounded-xl bg-accent-50 p-3 text-sm text-accent-700">
@@ -346,10 +382,19 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
         </p>
       )}
 
+      {hint && missingForm && (
+        <p className="flex items-start gap-2 rounded-xl bg-accent-50 p-3 text-sm text-accent-700" role="alert">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {missingForm}
+        </p>
+      )}
+
       <button
         type="submit"
-        disabled={!ready || busy}
-        className="flex w-full items-center justify-center gap-2 rounded-full bg-accent-400 px-6 py-3.5 font-bold text-ink transition hover:bg-accent-500 disabled:cursor-not-allowed disabled:opacity-50"
+        disabled={busy}
+        className={cn(
+          "flex w-full items-center justify-center gap-2 rounded-full bg-accent-400 px-6 py-3.5 font-bold text-ink transition hover:bg-accent-500 disabled:cursor-not-allowed disabled:opacity-50",
+          missingForm && "opacity-70",
+        )}
       >
         {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <MessageCircle className="h-5 w-5" />}
         Kirim via WhatsApp

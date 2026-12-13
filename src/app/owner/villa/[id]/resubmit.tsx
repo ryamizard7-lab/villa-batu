@@ -52,9 +52,9 @@ export function DocumentUpload({ villaId, userId, relation }: { villaId: string;
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
       {types.map(([t, l]) => (
-        <label key={t} className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-ink">
+        <label key={t} className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-surface has-focus-visible:ring-2 has-focus-visible:ring-brand-600">
           {busy === t ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} Ganti {l}
           <input
             type="file"

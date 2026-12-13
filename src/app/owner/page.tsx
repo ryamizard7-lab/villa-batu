@@ -145,7 +145,7 @@ export default async function OwnerHome({ searchParams }: PageProps<"/owner">) {
         <Stat label="Pengunjung unik" value={cur.unique} />
         <Stat label="Chat WhatsApp dibuka" value={cur.wa} />
         <Stat label="Form booking terkirim" value={cur.forms} hint={delta(cur.forms, prev.forms)} />
-        <Stat label="CTR kontak" value={`${cur.ctr.toFixed(1)}%`} hint="form ÷ dilihat" />
+        <Stat label="Tertarik booking" value={`${cur.ctr.toFixed(1)}%`} hint="dari yang melihat, sekian persen mengisi form" />
       </div>
       <p className="text-xs text-muted">
         Cara hitung: satu pengunjung dihitung maks. 1 view per 30 menit per villa; bot dan kunjunganmu sendiri saat login
@@ -188,7 +188,7 @@ export default async function OwnerHome({ searchParams }: PageProps<"/owner">) {
                   </p>
                   <div className="flex flex-wrap gap-2 text-sm font-semibold">
                     <Link href={`/owner/villa/${v.id}/kalender`} className="rounded-full bg-brand-600 px-4 py-2 text-white hover:bg-brand-700">
-                      Kalender & harga
+                      Kalender & harga khusus
                     </Link>
                     <Link href={`/owner/villa/${v.id}`} className="rounded-full border border-line px-4 py-2 hover:bg-surface">
                       Edit villa

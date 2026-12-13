@@ -25,6 +25,10 @@ export function ReportForm({ villaId, villaName }: { villaId?: string; villaName
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (description.trim().length < 10) {
+      setState("error");
+      return setMsg("Ceritakan kronologinya minimal 10 karakter.");
+    }
     setState("busy");
     const sb = createClient();
     const { data, error: failed } = await sb.rpc("submit_report", {
@@ -75,7 +79,7 @@ export function ReportForm({ villaId, villaName }: { villaId?: string; villaName
     );
   }
 
-  const input = "mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-sm outline-none focus:border-brand-600";
+  const input = "mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-base font-normal outline-none focus:border-brand-600 sm:text-sm";
   return (
     <form onSubmit={submit} className="space-y-4">
       {villaName && <p className="text-sm text-muted">Villa: <b className="text-ink">{villaName}</b></p>}
@@ -89,7 +93,7 @@ export function ReportForm({ villaId, villaName }: { villaId?: string; villaName
       </label>
       <label className="block text-sm font-semibold">
         Kronologi
-        <textarea required minLength={10} maxLength={3000} rows={4} value={description} onChange={(e) => setDescription(e.target.value)} className={input} placeholder="Ceritakan apa yang terjadi" />
+        <textarea required minLength={10} maxLength={3000} rows={4} value={description} onChange={(e) => setDescription(e.target.value)} className={input} placeholder={villaId ? "Ceritakan apa yang terjadi" : "Sebutkan nama villanya, lalu ceritakan apa yang terjadi"} />
       </label>
       <label className="block text-sm font-semibold">
         Kontak kamu <span className="font-normal text-muted">(opsional, WA atau email)</span>

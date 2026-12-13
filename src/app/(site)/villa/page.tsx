@@ -25,23 +25,26 @@ export default async function VillaListPage({ searchParams }: PageProps<"/villa"
   if (f.checkIn) carry.set("checkin", f.checkIn);
   if (f.checkOut) carry.set("checkout", f.checkOut);
   if (f.guests) carry.set("tamu", String(f.guests));
+  if (f.mode === "hourly") carry.set("mode", "hourly");
   const query = carry.size ? `?${carry}` : "";
 
   const summary = [
     f.area ? areaLabel(f.area) : "Semua area",
     f.checkIn ? `${formatDateID(f.checkIn, { day: "numeric", month: "short" })}${f.checkOut ? ` – ${formatDateID(f.checkOut, { day: "numeric", month: "short" })}` : ""}` : null,
     f.guests ? `${f.guests}+ orang` : null,
+    f.mode ? (f.mode === "hourly" ? "Sewa per jam" : "Sewa per malam") : null,
   ].filter(Boolean);
 
   const filtered = Boolean(f.q || f.area || f.min || f.max || f.guests || f.checkIn || f.facilities?.length || f.bedrooms || f.mode);
 
-  const mapVillas = toMapVillas(villas, query);
+  const mapVillas = toMapVillas(villas, query, f.mode);
 
   return (
     <div className="mx-auto max-w-[1760px] px-4 pt-3 sm:px-6 lg:pt-5">
       <div className="mb-3">
         <Suspense>
-          <SearchBar compact initial={{ q: f.q, checkIn: f.checkIn, checkOut: f.checkOut, guests: f.guests }} />
+          {/* key: isian ikut berubah saat pencarian dihapus atau diganti dari tempat lain */}
+          <SearchBar key={[f.q, f.checkIn, f.checkOut, f.guests].join("|")} compact initial={{ q: f.q, checkIn: f.checkIn, checkOut: f.checkOut, guests: f.guests }} />
         </Suspense>
       </div>
       <Suspense>
@@ -82,7 +85,7 @@ export default async function VillaListPage({ searchParams }: PageProps<"/villa"
             <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 md:grid-cols-3 lg:grid-cols-2 2xl:grid-cols-3">
               {villas.map((v, i) => (
                 <div key={v.id} data-map-slug={v.slug} className="min-w-0">
-                  <VillaCard villa={v} query={query} priority={i < 4} />
+                  <VillaCard villa={v} query={query} mode={f.mode} priority={i < 4} />
                 </div>
               ))}
             </div>

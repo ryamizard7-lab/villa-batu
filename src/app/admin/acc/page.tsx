@@ -81,7 +81,8 @@ export default async function AccPage({ searchParams }: PageProps<"/admin/acc">)
                     )}
                     {!(docs ?? []).some((d) => d.villa_id === v.id) && <span className="text-muted">Belum ada (onboarding manual)</span>}
                   </dd>
-                  <dt className="text-muted">Unggah</dt><dd><DocumentUpload villaId={v.id} userId={v.owner_id} relation={v.relation ?? "owner"} /></dd>
+                  <dt className="col-span-2 mt-1 text-muted">Unggah atau ganti dokumen</dt>
+                  <dd className="col-span-2"><DocumentUpload villaId={v.id} userId={v.owner_id} relation={v.relation ?? "owner"} /></dd>
                 </dl>
                 <form action={saveChecklist.bind(null, v.id)} className="space-y-2 rounded-xl bg-surface p-4">
                   <p className="text-sm font-bold">Checklist verifikasi ({done}/6)</p>
@@ -118,11 +119,12 @@ export default async function AccPage({ searchParams }: PageProps<"/admin/acc">)
                       {(packages ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.trial_days} hari)</option>)}
                     </select>
                   </label>}
-                  <button className={btn} disabled={done < 6} title={done < 6 ? "Lengkapi checklist dulu" : undefined}>ACC & tayangkan</button>
+                  <button className={btn} disabled={done < 6} >ACC & tayangkan</button>
+                  {done < 6 && <span className="py-2 text-sm text-muted">Centang dan simpan {6 - done} poin checklist lagi untuk bisa ACC.</span>}
                 </form>
                 <form action={rejectVilla.bind(null, v.id)} className="flex flex-1 flex-wrap items-end gap-2">
-                  <input name="reason" required placeholder="Alasan penolakan (dilihat owner)" className={`${input} min-w-56 flex-1`} />
-                  <button className={btnDanger}>Tolak</button>
+                  <input name="reason" required placeholder="Alasan penolakan (dilihat owner)" aria-label="Alasan penolakan" className={`${input} min-w-56 flex-1`} />
+                  <ConfirmButton className={btnDanger} message={`Tolak pengajuan ${v.name}? Owner melihat alasannya dan bisa mengajukan ulang.`}>Tolak</ConfirmButton>
                 </form>
                 <form action={blockOwner.bind(null, v.id, "acc")}>
                   <ConfirmButton className={btnDanger} message={`Blokir ${owner?.full_name ?? "owner"}? NIK, email, dan nomor WA-nya tidak bisa dipakai mengajukan villa lagi, dan semua villanya diturunkan.`}>Blokir owner</ConfirmButton>
