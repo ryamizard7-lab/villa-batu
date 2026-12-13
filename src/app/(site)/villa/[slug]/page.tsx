@@ -42,7 +42,7 @@ export default async function VillaDetailPage({ params, searchParams }: PageProp
   const sp = await searchParams;
   const data = await getVillaBySlug(slug);
   if (!data) notFound();
-  const { villa, photos, facilities, specials, booked, nearby } = data;
+  const { villa, photos, facilities, customFacilities, specials, booked, nearby } = data;
 
   const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
   const calAge = daysAgo(villa.calendar_confirmed_at);
@@ -150,11 +150,16 @@ export default async function VillaDetailPage({ params, searchParams }: PageProp
 
           <section id="fasilitas" className="scroll-mt-36 border-b border-line pb-8">
             <h2 className="mb-4 text-xl font-bold">Fasilitas</h2>
-            {facilities.length > 0 ? (
+            {facilities.length + customFacilities.length > 0 ? (
               <ul className="grid gap-3 sm:grid-cols-2">
                 {facilities.map((f) => (
                   <li key={f.id} className="flex items-center gap-3">
                     <FacilityIcon name={f.icon} className="h-5 w-5 text-brand-700" /> {f.name}
+                  </li>
+                ))}
+                {customFacilities.map((name) => (
+                  <li key={name} className="flex min-w-0 items-center gap-3">
+                    <FacilityIcon name={null} className="h-5 w-5 shrink-0 text-brand-700" /> <span className="min-w-0 break-words">{name}</span>
                   </li>
                 ))}
               </ul>

@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Check, ChevronLeft, ChevronRight, FileUp, Loader2, LocateFixed } from "lucide-react";
+import { CustomFacilities } from "@/components/custom-facilities";
+import { RentalModeSwitches } from "@/components/rental-mode-switches";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
@@ -20,7 +22,7 @@ const DOCS = [
 const EMPTY: RegistrationInput = {
   name: "", area: "", village: "", address: "", latitude: "", longitude: "", description: "",
   rental_mode: "nightly", capacity: "", bedrooms: "", bathrooms: "", price_weekday: "", price_weekend: "",
-  price_hourly: "", min_hours: "3", facilities: [], wa_number: "", relation: "owner", rules: "",
+  price_hourly: "", min_hours: "3", facilities: [], custom_facilities: [], wa_number: "", relation: "owner", rules: "",
 };
 
 export function RegistrationWizard({ facilities, userId }: { facilities: Facility[]; userId: string }) {
@@ -195,33 +197,30 @@ export function RegistrationWizard({ facilities, userId }: { facilities: Facilit
 
         {step === 2 && (
           <>
-            <fieldset>
-              <legend className={lbl}>Cara sewa</legend>
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {[["nightly", "Per malam"], ["hourly", "Per jam"], ["both", "Keduanya"]].map(([v, l]) => (
-                  <button key={v} type="button" onClick={() => set("rental_mode", v as RegistrationInput["rental_mode"])} className={cn("rounded-xl border px-2 py-3 text-sm font-semibold", d.rental_mode === v ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line")}>
-                    {l}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
             <div className="grid grid-cols-3 gap-3">
               <label className={lbl}>Maks. tamu<input className={input} inputMode="numeric" value={d.capacity} onChange={(e) => set("capacity", e.target.value)} placeholder="20" /></label>
               <label className={lbl}>Kamar tidur<input className={input} inputMode="numeric" value={d.bedrooms} onChange={(e) => set("bedrooms", e.target.value)} placeholder="4" /></label>
               <label className={lbl}>Kamar mandi<input className={input} inputMode="numeric" value={d.bathrooms} onChange={(e) => set("bathrooms", e.target.value)} placeholder="3" /></label>
             </div>
-            {d.rental_mode !== "hourly" && (
-              <div className="grid grid-cols-2 gap-3">
-                <label className={lbl}>Harga/malam (Sen–Kam)<input className={input} inputMode="numeric" value={d.price_weekday} onChange={(e) => set("price_weekday", e.target.value)} placeholder="1500000" /></label>
-                <label className={lbl}>Harga/malam (Jum–Sab)<input className={input} inputMode="numeric" value={d.price_weekend} onChange={(e) => set("price_weekend", e.target.value)} placeholder="Sama jika kosong" /></label>
-              </div>
-            )}
-            {d.rental_mode !== "nightly" && (
-              <div className="grid grid-cols-2 gap-3">
-                <label className={lbl}>Harga per jam<input className={input} inputMode="numeric" value={d.price_hourly} onChange={(e) => set("price_hourly", e.target.value)} placeholder="150000" /></label>
-                <label className={lbl}>Minimal sewa (jam)<input className={input} inputMode="numeric" value={d.min_hours} onChange={(e) => set("min_hours", e.target.value)} /></label>
-              </div>
-            )}
+            <div>
+              <p className={cn(lbl, "mb-2")}>Cara sewa & harga</p>
+              <RentalModeSwitches
+                mode={d.rental_mode}
+                onChange={(m) => set("rental_mode", m)}
+                nightly={
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className={lbl}>Harga/malam (Sen–Kam)<input className={input} inputMode="numeric" value={d.price_weekday} onChange={(e) => set("price_weekday", e.target.value)} placeholder="1500000" /></label>
+                    <label className={lbl}>Harga/malam (Jum–Sab)<input className={input} inputMode="numeric" value={d.price_weekend} onChange={(e) => set("price_weekend", e.target.value)} placeholder="Sama jika kosong" /></label>
+                  </div>
+                }
+                hourly={
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className={lbl}>Harga per jam<input className={input} inputMode="numeric" value={d.price_hourly} onChange={(e) => set("price_hourly", e.target.value)} placeholder="150000" /></label>
+                    <label className={lbl}>Minimal sewa (jam)<input className={input} inputMode="numeric" value={d.min_hours} onChange={(e) => set("min_hours", e.target.value)} /></label>
+                  </div>
+                }
+              />
+            </div>
             <p className="text-xs text-muted">Harga musim ramai bisa diatur nanti dari dashboard (harga khusus).</p>
           </>
         )}
@@ -240,6 +239,12 @@ export function RegistrationWizard({ facilities, userId }: { facilities: Facilit
                 );
               })}
             </div>
+            <CustomFacilities
+              items={d.custom_facilities}
+              onChange={(v) => set("custom_facilities", v)}
+              standard={facilities}
+              onStandard={(id) => setD((p) => (p.facilities.includes(id) ? p : { ...p, facilities: [...p.facilities, id] }))}
+            />
             <label className={lbl}>
               Aturan villa (opsional)
               <textarea className={input} value={d.rules} onChange={(e) => set("rules", e.target.value)} placeholder="Check-in 14.00, check-out 12.00, tidak boleh pesta sampai larut, dll." />
@@ -293,7 +298,7 @@ export function RegistrationWizard({ facilities, userId }: { facilities: Facilit
                 ["Lokasi", [d.village, siteConfig.areas.find((a) => a.value === d.area)?.label].filter(Boolean).join(", ")],
                 ["Kapasitas", `${d.capacity} tamu · ${d.bedrooms || 1} kamar · ${d.bathrooms || 1} kamar mandi`],
                 ["Harga", [d.rental_mode !== "hourly" && `Rp${Number(d.price_weekday || 0).toLocaleString("id-ID")}/malam`, d.rental_mode !== "nightly" && `Rp${Number(d.price_hourly || 0).toLocaleString("id-ID")}/jam`].filter(Boolean).join(" · ")],
-                ["Fasilitas", `${d.facilities.length} dipilih`],
+                ["Fasilitas", `${d.facilities.length + d.custom_facilities.length} dipilih`],
                 ["WhatsApp", d.wa_number],
                 ["Dokumen", DOCS.filter((x) => files[x.type]).map((x) => x.label).join(", ") || "-"],
               ].map(([k, v]) => (

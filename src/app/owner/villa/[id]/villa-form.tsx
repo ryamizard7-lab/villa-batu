@@ -1,7 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { CustomFacilities } from "@/components/custom-facilities";
+import { RentalModeSwitches } from "@/components/rental-mode-switches";
+import type { RentalMode } from "@/lib/types";
 import { saveVilla, type SaveState } from "./actions";
 
 type Villa = Record<string, unknown> & { id: string };
@@ -21,14 +24,18 @@ export function VillaForm({
   waNumber,
   facilities,
   chosen,
+  custom,
 }: {
   villa: Villa;
   waNumber: string;
   facilities: { id: number; name: string }[];
   chosen: number[];
+  custom: string[];
 }) {
   const [state, action, pending] = useActionState<SaveState, FormData>(saveVilla.bind(null, villa.id), undefined);
-  const [mode, setMode] = useState(String(villa.rental_mode));
+  const [mode, setMode] = useState(villa.rental_mode as RentalMode);
+  const [extra, setExtra] = useState(custom);
+  const facilityGrid = useRef<HTMLDivElement>(null);
   const v = (k: string) => (villa[k] == null ? "" : String(villa[k]));
   const input = "mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-base font-normal outline-none focus:border-brand-600";
 
@@ -54,28 +61,25 @@ export function VillaForm({
 
       <section className="space-y-4 rounded-card border border-line bg-white p-5">
         <h2 className="text-lg font-bold">Mode sewa & harga</h2>
-        <div className="flex flex-wrap gap-2">
-          {[["nightly", "Per malam"], ["hourly", "Per jam"], ["both", "Keduanya"]].map(([val, label]) => (
-            <label key={val} className={`cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold ${mode === val ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line"}`}>
-              <input type="radio" name="rental_mode" value={val} checked={mode === val} onChange={() => setMode(val)} className="sr-only" />
-              {label}
-            </label>
-          ))}
-        </div>
-        {mode !== "hourly" && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Harga weekday / malam (Rp)"><input name="price_weekday" type="number" min={0} defaultValue={v("price_weekday")} className={input} /></Field>
-            <Field label="Harga weekend / malam (Rp)" hint="Jumat & Sabtu malam. Kosongkan bila sama."><input name="price_weekend" type="number" min={0} defaultValue={v("price_weekend")} className={input} /></Field>
-          </div>
-        )}
-        {mode !== "nightly" && (
-          <div className="grid gap-4 sm:grid-cols-4">
-            <Field label="Harga / jam (Rp)"><input name="price_hourly" type="number" min={0} defaultValue={v("price_hourly")} className={input} /></Field>
-            <Field label="Minimal jam sewa"><input name="min_hours" type="number" min={1} max={24} defaultValue={v("min_hours") || "3"} className={input} /></Field>
-            <Field label="Jam buka"><input name="open_time" type="time" step={3600} defaultValue={v("open_time").slice(0, 5) || "08:00"} className={input} /></Field>
-            <Field label="Jam tutup"><input name="close_time" type="time" step={3600} defaultValue={v("close_time").slice(0, 5) || "22:00"} className={input} /></Field>
-          </div>
-        )}
+        <input type="hidden" name="rental_mode" value={mode} />
+        <RentalModeSwitches
+          mode={mode}
+          onChange={setMode}
+          nightly={
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Harga weekday / malam (Rp)"><input name="price_weekday" type="number" min={0} defaultValue={v("price_weekday")} className={input} /></Field>
+              <Field label="Harga weekend / malam (Rp)" hint="Jumat & Sabtu malam. Kosongkan bila sama."><input name="price_weekend" type="number" min={0} defaultValue={v("price_weekend")} className={input} /></Field>
+            </div>
+          }
+          hourly={
+            <div className="grid gap-4 sm:grid-cols-4">
+              <Field label="Harga / jam (Rp)"><input name="price_hourly" type="number" min={0} defaultValue={v("price_hourly")} className={input} /></Field>
+              <Field label="Minimal jam sewa"><input name="min_hours" type="number" min={1} max={24} defaultValue={v("min_hours") || "3"} className={input} /></Field>
+              <Field label="Jam buka"><input name="open_time" type="time" step={3600} defaultValue={v("open_time").slice(0, 5) || "08:00"} className={input} /></Field>
+              <Field label="Jam tutup"><input name="close_time" type="time" step={3600} defaultValue={v("close_time").slice(0, 5) || "22:00"} className={input} /></Field>
+            </div>
+          }
+        />
       </section>
 
       <section className="space-y-4 rounded-card border border-line bg-white p-5">
@@ -96,7 +100,7 @@ export function VillaForm({
 
       <section className="rounded-card border border-line bg-white p-5">
         <h2 className="mb-3 text-lg font-bold">Fasilitas</h2>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div ref={facilityGrid} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {facilities.map((f) => (
             <label key={f.id} className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="facility" value={f.id} defaultChecked={chosen.includes(f.id)} className="h-5 w-5 accent-brand-600" />
@@ -104,6 +108,16 @@ export function VillaForm({
             </label>
           ))}
         </div>
+        {extra.map((name) => <input key={name} type="hidden" name="custom_facility" value={name} />)}
+        <CustomFacilities
+          items={extra}
+          onChange={setExtra}
+          standard={facilities}
+          onStandard={(id) => {
+            const box = facilityGrid.current?.querySelector<HTMLInputElement>(`input[value="${id}"]`);
+            if (box) box.checked = true;
+          }}
+        />
       </section>
 
       <div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-line bg-surface py-4">

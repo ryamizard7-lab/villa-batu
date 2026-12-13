@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { cleanFacilities } from "@/lib/custom-facilities";
 import { fetchNearbyFromOSM } from "@/lib/nearby";
 
 export type SaveState = { ok?: string; error?: string } | undefined;
@@ -49,16 +50,21 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
   if (mode !== "hourly" && !priceWeekday) return { error: "Harga weekday wajib untuk sewa per malam." };
   if (mode !== "nightly" && !priceHourly) return { error: "Harga per jam wajib untuk sewa per jam." };
 
+  const custom = cleanFacilities(form.getAll("custom_facility").map(String));
+  if ("error" in custom) return custom;
+
   const direct = {
     description: str(form.get("description")),
     village: str(form.get("village")),
     rental_mode: mode,
-    price_weekday: priceWeekday,
-    price_weekend: num(form.get("price_weekend")),
-    price_hourly: priceHourly,
-    min_hours: mode === "nightly" ? null : num(form.get("min_hours")) ?? 1,
-    open_time: mode === "nightly" ? null : str(form.get("open_time")),
-    close_time: mode === "nightly" ? null : str(form.get("close_time")),
+    // Cara sewa yang dimatikan tidak disentuh, supaya harganya masih ada saat diaktifkan lagi.
+    ...(mode !== "hourly" && { price_weekday: priceWeekday, price_weekend: num(form.get("price_weekend")) }),
+    ...(mode !== "nightly" && {
+      price_hourly: priceHourly,
+      min_hours: num(form.get("min_hours")) ?? 1,
+      open_time: str(form.get("open_time")),
+      close_time: str(form.get("close_time")),
+    }),
     capacity,
     bedrooms: num(form.get("bedrooms")) ?? 1,
     bathrooms: num(form.get("bathrooms")) ?? 1,
@@ -86,6 +92,11 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
   const fac = form.getAll("facility").map(Number).filter(Boolean);
   await supabase.from("villa_facilities").delete().eq("villa_id", villaId);
   if (fac.length) await supabase.from("villa_facilities").insert(fac.map((f) => ({ villa_id: villaId, facility_id: f })));
+  const del = await supabase.from("villa_custom_facilities").delete().eq("villa_id", villaId);
+  const ins = custom.names.length
+    ? await supabase.from("villa_custom_facilities").insert(custom.names.map((name, i) => ({ villa_id: villaId, name, sort_order: i })))
+    : null;
+  if (del.error || ins?.error) return { error: "Fasilitas tambahan gagal disimpan. Coba simpan lagi." };
 
   let note = "Perubahan tersimpan.";
   if (Object.keys(sensitive).length) {
@@ -101,6 +112,7 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
   }
   revalidatePath(`/owner/villa/${villaId}`);
   revalidatePath("/owner");
+  revalidatePath("/villa/[slug]", "page");
   return { ok: note };
 }
 

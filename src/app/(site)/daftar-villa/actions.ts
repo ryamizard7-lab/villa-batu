@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { cleanFacilities } from "@/lib/custom-facilities";
 
 export type RegistrationInput = {
   name: string;
@@ -20,6 +21,7 @@ export type RegistrationInput = {
   price_hourly: string;
   min_hours: string;
   facilities: number[];
+  custom_facilities: string[];
   wa_number: string;
   relation: "owner" | "manager";
   rules: string;
@@ -61,6 +63,8 @@ export async function submitRegistration(input: RegistrationInput): Promise<{ id
   if (mode !== "nightly" && !hourly) return { error: "Isi harga per jam." };
   const wa = normalizeWa(input.wa_number);
   if (!wa) return { error: "Nomor WhatsApp tidak valid. Contoh: 081234567890." };
+  const custom = cleanFacilities(input.custom_facilities);
+  if ("error" in custom) return custom;
   const lat = num(input.latitude);
   const lng = num(input.longitude);
   if ((lat !== null || lng !== null) && !(lat !== null && lng !== null && lat > -8.1 && lat < -7.6 && lng > 112.3 && lng < 112.8)) {
@@ -108,6 +112,7 @@ export async function submitRegistration(input: RegistrationInput): Promise<{ id
   await supabase.from("villa_contacts").upsert({ villa_id: villa.id, wa_number: wa });
   const fac = [...new Set(input.facilities)].filter((n) => Number.isInteger(n)).slice(0, 40);
   if (fac.length) await supabase.from("villa_facilities").insert(fac.map((facility_id) => ({ villa_id: villa.id, facility_id })));
+  if (custom.names.length) await supabase.from("villa_custom_facilities").insert(custom.names.map((name, i) => ({ villa_id: villa.id, name, sort_order: i })));
 
   revalidatePath("/owner");
   revalidatePath("/admin", "layout");

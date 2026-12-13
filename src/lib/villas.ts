@@ -137,7 +137,7 @@ export async function getVillaBySlug(slug: string) {
   if (!villa) return null;
 
   const today = todayWIB();
-  const [photos, facilities, specials, booked, nearby] = await Promise.all([
+  const [photos, facilities, specials, booked, nearby, custom] = await Promise.all([
     sb.from("villa_photos").select("id, storage_path, alt_text, is_cover").eq("villa_id", villa.id)
       .order("is_cover", { ascending: false }).order("sort_order"),
     sb.from("villa_facilities").select("facilities(id, slug, name, icon, sort_order)").eq("villa_id", villa.id),
@@ -145,6 +145,7 @@ export async function getVillaBySlug(slug: string) {
       .eq("villa_id", villa.id).gte("end_date", today),
     sb.rpc("public_availability", { p_from: today, p_to: addDays(today, 190) }).eq("villa_id", villa.id),
     sb.from("villa_nearby_places").select("id, category, name, distance_m").eq("villa_id", villa.id).order("distance_m"),
+    sb.from("villa_custom_facilities").select("name").eq("villa_id", villa.id).order("sort_order"),
   ]);
 
   return {
@@ -154,6 +155,7 @@ export async function getVillaBySlug(slug: string) {
       .map((r) => r.facilities)
       .filter(Boolean)
       .sort((a, b) => a.sort_order - b.sort_order),
+    customFacilities: (custom.data ?? []).map((r) => r.name as string),
     specials: (specials.data ?? []) as SpecialPrice[],
     nearby: (nearby.data ?? []) as NearbyRow[],
     booked: ((booked.data ?? []) as BookedSlot[]).map(({ date, start_time, end_time }) => ({ date, start_time, end_time })),
@@ -222,14 +224,16 @@ async function relevance(sb: ReturnType<typeof publicClient>, villas: PublicVill
     return out;
   }
 
-  const [{ data: vf }, { data: nb }] = await Promise.all([
+  const [{ data: vf }, { data: nb }, { data: cf }] = await Promise.all([
     sb.from("villa_facilities").select("villa_id, facilities(name)").in("villa_id", ids),
     sb.from("villa_nearby_places").select("villa_id, name, distance_m").in("villa_id", ids).lte("distance_m", 5000),
+    sb.from("villa_custom_facilities").select("villa_id, name").in("villa_id", ids),
   ]);
   const fac = new Map<string, string>();
   for (const r of (vf ?? []) as unknown as { villa_id: string; facilities: { name: string } | null }[]) {
     fac.set(r.villa_id, `${fac.get(r.villa_id) ?? ""} ${norm(r.facilities?.name ?? "")}`);
   }
+  for (const r of cf ?? []) fac.set(r.villa_id, `${fac.get(r.villa_id) ?? ""} ${norm(r.name)}`);
   const near = new Map<string, string>();
   for (const r of nb ?? []) near.set(r.villa_id, `${near.get(r.villa_id) ?? ""} ${norm(r.name)}`);
 
