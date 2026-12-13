@@ -18,7 +18,7 @@ export default function SyaratPage() {
         <p>{n} adalah direktori informasi villa di Kota Batu. Kami bukan agen perjalanan, bukan pemilik villa, dan bukan pihak dalam perjanjian sewa antara tamu dan owner.</p>
       </Section>
       <Section title="2. Pemesanan dan pembayaran">
-        <ul className="list-inside list-disc space-y-1">
+        <ul className="list-outside list-disc pl-5 space-y-1">
           <li>Form booking hanya membuka WhatsApp owner dengan pesan yang sudah terisi. Pemesanan baru sah setelah disepakati tamu dan owner.</li>
           <li>Harga di halaman villa adalah perkiraan dari data owner. Harga akhir, DP, dan aturan pembatalan ditentukan owner.</li>
           <li>Tidak ada pembayaran di {n}. Kami tidak pernah meminta tamu mentransfer uang untuk booking.</li>
@@ -29,7 +29,7 @@ export default function SyaratPage() {
         <p>Tamu memeriksa alamat, fasilitas, aturan villa, dan ketentuan pembatalan sebelum membayar, serta menaati aturan villa selama menginap.</p>
       </Section>
       <Section title="4. Tanggung jawab owner dan pengelola">
-        <ul className="list-inside list-disc space-y-1">
+        <ul className="list-outside list-disc pl-5 space-y-1">
           <li>Memberi data, foto, dan harga yang benar, serta berhak menyewakan villa tersebut.</li>
           <li>Pengelola wajib punya surat kuasa dari pemilik.</li>
           <li>Menjaga kalender tetap sesuai keadaan sebenarnya.</li>

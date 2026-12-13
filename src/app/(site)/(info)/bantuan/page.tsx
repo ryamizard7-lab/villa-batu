@@ -18,7 +18,7 @@ export default async function BantuanPage({ searchParams }: PageProps<"/bantuan"
   return (
     <ProsePage title="Bantuan" lead="Panduan booking aman dan cara menghubungi admin bila ada masalah.">
       <Section title="Cara aman booking">
-        <ul className="list-inside list-disc space-y-1">
+        <ul className="list-outside list-disc pl-5 space-y-1">
           <li>Pilih villa dengan badge <b>Owner Terverifikasi</b>.</li>
           <li>Transfer DP hanya ke rekening atas nama yang tertera di halaman villa.</li>
           <li>Minta foto atau video terbaru dan konfirmasi alamat lengkap sebelum transfer.</li>

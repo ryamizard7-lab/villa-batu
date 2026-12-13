@@ -13,7 +13,7 @@ export default function PrivasiPage() {
     <ProsePage title="Kebijakan Privasi" lead="Mengacu pada UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.">
       <p className="text-sm text-muted">Berlaku sejak 14 Desember 2026</p>
       <Section title="Data tamu">
-        <ul className="list-inside list-disc space-y-1">
+        <ul className="list-outside list-disc pl-5 space-y-1">
           <li>Nama dan catatan di form booking <b>tidak kami simpan</b>. Keduanya hanya masuk ke pesan WhatsApp yang kamu kirim sendiri.</li>
           <li>Kami menyimpan tanggal, jumlah tamu, jenis perangkat, sumber kunjungan, dan ID acak, supaya owner bisa melihat permintaan dan statistik villanya.</li>
           <li>Alamat IP dipakai dalam bentuk kode acak untuk mencegah spam dan ulasan palsu.</li>
@@ -22,7 +22,7 @@ export default function PrivasiPage() {
         </ul>
       </Section>
       <Section title="Data akun dan owner">
-        <ul className="list-inside list-disc space-y-1">
+        <ul className="list-outside list-disc pl-5 space-y-1">
           <li>Akun: nama, email, dan nomor WhatsApp bila diisi. Bila masuk dengan Google, kami menerima nama dan email dari Google.</li>
           <li>Pengajuan villa: NIK, foto KTP, selfie dengan KTP, bukti kepemilikan atau surat kuasa, nama pemilik rekening, dan NIB bila diisi.</li>
           <li>Dokumen disimpan di tempat tertutup yang hanya bisa dibuka admin dengan tautan sementara.</li>
