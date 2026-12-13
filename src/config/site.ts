@@ -5,7 +5,8 @@ export const siteConfig = {
   tagline: "Villa Kota Batu, langsung dari owner",
   description:
     "Cari villa di Kota Batu dengan harga langsung dari owner, tanpa komisi. Owner terverifikasi, chat langsung lewat WhatsApp.",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  url: process.env.NEXT_PUBLIC_SITE_URL ??
+    (process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000"),
   adminWhatsapp: process.env.NEXT_PUBLIC_ADMIN_WA ?? "6285337835421",
   contactEmail: "villabatu00@gmail.com",
   timezone: "Asia/Jakarta",

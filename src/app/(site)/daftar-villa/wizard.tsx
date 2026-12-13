@@ -86,7 +86,7 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
       if (!/^\d{16}$/.test(d.nik)) return "NIK harus 16 angka sesuai KTP.";
       if (d.bank_account_name.trim().length < 3) return "Isi nama pemilik rekening.";
       const missing = docs.find((x) => !files[x.type]);
-      if (missing) return `Unggah ${missing.label.toLowerCase()}.`;
+      if (missing) return `Dokumen belum diunggah: ${missing.label}.`;
     }
     if (s === 5 && !d.agree) return "Setujui Syarat & Ketentuan dan Kebijakan Privasi dulu.";
     return null;
@@ -118,7 +118,7 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
       for (const doc of docs) {
         const f = files[doc.type]!;
         if (sent[doc.type]) continue;
-        setStatus(`Mengunggah ${doc.label.toLowerCase()}…`);
+        setStatus(`Mengunggah ${doc.label}…`);
         const ext = (f.name.split(".").pop() ?? "").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
         const path = `${userId}/${doc.type}-${crypto.randomUUID()}.${ext}`;
         const up = await sb.storage.from("verification-docs").upload(path, f, { contentType: f.type || MIME[ext] || "image/jpeg" });
@@ -344,7 +344,7 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
                 ["Sebagai", d.relation === "owner" ? "Pemilik" : "Pengelola"],
                 ["Lokasi", [d.village, siteConfig.areas.find((a) => a.value === d.area)?.label].filter(Boolean).join(", ")],
                 ["Kapasitas", `${d.capacity} tamu · ${d.bedrooms || 1} kamar · ${d.bathrooms || 1} kamar mandi`],
-                ["Harga", [d.rental_mode !== "hourly" && `Rp${Number(d.price_weekday || 0).toLocaleString("id-ID")}/malam`, d.rental_mode !== "nightly" && `Rp${Number(d.price_hourly || 0).toLocaleString("id-ID")}/jam`].filter(Boolean).join(" · ")],
+                ["Harga", [d.rental_mode !== "hourly" && `Rp${Number(d.price_weekday.replace(/\D/g, "") || 0).toLocaleString("id-ID")}/malam`, d.rental_mode !== "nightly" && `Rp${Number(d.price_hourly.replace(/\D/g, "") || 0).toLocaleString("id-ID")}/jam`].filter(Boolean).join(" · ")],
                 ["Fasilitas", `${d.facilities.length + d.custom_facilities.length} dipilih`],
                 ["WhatsApp", d.wa_number],
                 ["Titik peta", `${d.latitude}, ${d.longitude}`],

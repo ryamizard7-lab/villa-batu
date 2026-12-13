@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { cleanFacilities } from "@/lib/custom-facilities";
 import { fetchNearbyFromOSM } from "@/lib/nearby";
+import { validIcalUrl } from "@/lib/ical-hosts";
 import { inBatu, normalizeWa } from "@/lib/wa";
 
 export type SaveState = { ok?: string; error?: string } | undefined;
@@ -28,7 +29,7 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
 
   const { data: current } = await supabase
     .from("villas")
-    .select("id, name, address, latitude, longitude, owner_id, status")
+    .select("id, name, address, latitude, longitude, owner_id, status, ical_url")
     .eq("id", villaId)
     .maybeSingle();
   if (!current) return { error: "Villa tidak ditemukan." };
@@ -80,7 +81,7 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
   if (lat !== current.latitude) sensitive.latitude = lat;
   if (lng !== current.longitude) sensitive.longitude = lng;
   if (wa && wa !== contact?.wa_number) sensitive.wa_number = wa;
-  if (direct.ical_url && !/^https:\/\//i.test(direct.ical_url)) return { error: "Link kalender harus diawali https://" };
+  if (direct.ical_url && !validIcalUrl(direct.ical_url)) return { error: "Link kalender harus dari Airbnb, Booking.com, Agoda, Vrbo, Trip.com, Tiket, Traveloka, atau Google Calendar." };
 
   // Sebelum di-ACC semua data diperiksa admin, jadi owner boleh langsung mengubahnya.
   const directSensitive = isAdmin || current.status === "submitted" || current.status === "rejected";
@@ -108,6 +109,7 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
   if (del.error || ins?.error) return { error: "Fasilitas tambahan gagal disimpan. Coba simpan lagi." };
 
   let note = "Perubahan tersimpan.";
+  if (direct.ical_url && direct.ical_url !== current.ical_url) note += " Kalender iCal sedang diambil, hasilnya terlihat di halaman Kalender dalam 1–2 menit.";
   if (isAdmin && Object.keys(sensitive).length) {
     await supabase.from("admin_activity_log").insert({ admin_id: profile.id, action: "ubah_villa_sensitif", target_table: "villas", target_id: villaId, new_value: sensitive });
   }
@@ -120,7 +122,7 @@ export async function saveVilla(villaId: string, _: SaveState, form: FormData): 
       const r = await supabase.from("villa_pending_changes").insert({ villa_id: villaId, requested_by: profile.id, changes: fresh });
       if (r.error) return { error: "Data lain tersimpan, tapi usulan ganti nama/alamat/WA gagal dikirim. Coba simpan lagi." };
     }
-    note = "Perubahan tersimpan. Nama, alamat, titik peta, atau nomor WA menunggu persetujuan admin; villa tetap tayang dengan data lama.";
+    note += " Nama, alamat, titik peta, atau nomor WA menunggu persetujuan admin; villa tetap tayang dengan data lama.";
   }
   revalidatePath(`/owner/villa/${villaId}`);
   revalidatePath("/owner");

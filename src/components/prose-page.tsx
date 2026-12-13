@@ -1,11 +1,6 @@
-export function ProsePage({ title, lead, children, draft = false }: { title: string; lead?: string; children: React.ReactNode; draft?: boolean }) {
+export function ProsePage({ title, lead, children }: { title: string; lead?: string; children: React.ReactNode }) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      {draft && (
-        <p className="mb-6 rounded-xl bg-accent-50 px-4 py-2 text-sm text-accent-700">
-          Draf awal. Teks final ditulis PM sebelum rilis.
-        </p>
-      )}
       <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">{title}</h1>
       {lead && <p className="mt-3 text-lg text-muted">{lead}</p>}
       <div className="prose-vb mt-8 space-y-6 leading-relaxed">{children}</div>

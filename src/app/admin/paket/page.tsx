@@ -30,7 +30,7 @@ export default async function Packages({ searchParams }: PageProps<"/admin/paket
   const { data } = await supabase.from("packages").select("*").order("price_monthly");
   return (
     <div className="space-y-5">
-      <PageTitle sub="Harga, kuota villa & foto, lama trial, dan prioritas urutan tampil (FR-11). Paket nonaktif tidak bisa dipilih baru.">Paket langganan</PageTitle>
+      <PageTitle sub="Harga, kuota villa & foto, lama trial, dan prioritas urutan tampil. Paket nonaktif tidak bisa dipilih baru.">Paket langganan</PageTitle>
       <Flash pesan={pesan} />
       {(data ?? []).map((p) => <Card key={p.id}><PackageForm p={p as Pkg} /></Card>)}
       <Card title="Paket baru"><PackageForm /></Card>

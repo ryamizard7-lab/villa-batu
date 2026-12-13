@@ -36,7 +36,7 @@ export default async function Changes({ searchParams }: PageProps<"/admin/peruba
 
   return (
     <div>
-      <PageTitle sub="Perubahan nama, alamat, titik peta, nomor WA, dan foto sampul dari owner perlu dicek dulu (FR-06).">Perubahan menunggu</PageTitle>
+      <PageTitle sub="Perubahan nama, alamat, titik peta, nomor WA, dan foto sampul dari owner perlu dicek dulu.">Perubahan menunggu</PageTitle>
       <Flash pesan={pesan} />
       {(data ?? []).length === 0 && <Card><p className="text-sm text-muted">Tidak ada perubahan yang menunggu.</p></Card>}
       <div className="space-y-4">

@@ -36,7 +36,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/lapora
 
   return (
     <div>
-      <PageTitle sub="Laporan dari turis (FR-13). Tanda ⚠ = pola mencurigakan, misalnya banyak laporan dari perangkat yang sama (FR-21).">Laporan</PageTitle>
+      <PageTitle sub="Laporan dari turis. Tanda ⚠ = pola mencurigakan, misalnya banyak laporan dari perangkat yang sama.">Laporan</PageTitle>
       <Flash pesan={pesan} />
       <form className="mb-4 flex gap-2">
         <select name="status" defaultValue={typeof status === "string" ? status : ""} className={input}>
@@ -46,7 +46,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/lapora
           <option value="done">Selesai</option>
         </select>
         <button className={btnGhost}>Filter</button>
-        <a href="/admin/laporan/csv" className={btnGhost}>Unduh CSV</a>
+        <a href="/admin/laporan/csv" className={`${btnGhost} inline-flex items-center`}>Unduh CSV</a>
       </form>
       {(data ?? []).length === 0 && <Card><p className="text-sm text-muted">Tidak ada laporan.</p></Card>}
       <div className="space-y-4">

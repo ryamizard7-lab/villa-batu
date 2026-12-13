@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Tentang kami" };
 
 export default function TentangPage() {
   return (
-    <ProsePage title={`Tentang ${siteConfig.name}`} lead="Direktori villa khusus Kota Batu, tanpa agen dan tanpa komisi." draft>
+    <ProsePage title={`Tentang ${siteConfig.name}`} lead="Direktori villa khusus Kota Batu, tanpa agen dan tanpa komisi.">
       <Section title="Kenapa kami ada">
         <p>
           Turis yang mencari villa di Batu sering harus memilih antara harga OTA yang sudah ditambah komisi, atau

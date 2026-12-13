@@ -12,7 +12,7 @@ export default async function KalenderPage({ params }: PageProps<"/owner/villa/[
   const { supabase } = await requireUser(`/owner/villa/${id}/kalender`);
   const today = todayWIB();
   const [{ data: villa }, { data: slots }, { data: specials }] = await Promise.all([
-    supabase.from("villas").select("id, name, rental_mode, open_time, close_time, price_weekday, price_hourly").eq("id", id).maybeSingle(),
+    supabase.from("villas").select("id, name, rental_mode, open_time, close_time, price_weekday, price_hourly, ical_url, ical_synced_at, ical_error").eq("id", id).maybeSingle(),
     supabase.from("availability").select("id, date, start_time, end_time, source, note").eq("villa_id", id).gte("date", today).lte("date", addDays(today, 370)).order("date"),
     supabase.from("special_prices").select("id, start_date, end_date, price_nightly, price_hourly, label").eq("villa_id", id).gte("end_date", today).order("start_date"),
   ]);
@@ -27,6 +27,13 @@ export default async function KalenderPage({ params }: PageProps<"/owner/villa/[
           Tandai tanggal yang sudah dibooking dari luar {villa.rental_mode !== "nightly" ? "(atau slot jam untuk sewa per jam)" : ""}. Perubahan langsung terlihat di halaman publik.
         </p>
       </div>
+      {villa.ical_url && (
+        <p className={`rounded-card p-4 text-sm ${villa.ical_error ? "bg-red-50 text-red-700" : "bg-brand-50 text-brand-900"}`}>
+          {villa.ical_error
+            ? `Sinkron kalender gagal: ${villa.ical_error}. Perbaiki link di halaman Edit villa.`
+            : `Kalender iCal disinkronkan tiap 3 jam${villa.ical_synced_at ? `, terakhir ${new Date(villa.ical_synced_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB` : ""}. Tanggal bertanda iCal ikut berubah otomatis.`}
+        </p>
+      )}
       <OwnerCalendar villa={villa} slots={slots ?? []} />
       <SpecialPrices villa={villa} specials={specials ?? []} />
     </div>

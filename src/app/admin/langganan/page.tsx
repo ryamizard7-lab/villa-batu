@@ -22,7 +22,7 @@ export default async function Subs({ searchParams }: PageProps<"/admin/langganan
 
   return (
     <div>
-      <PageTitle sub="Konfirmasi transfer manual: pilih jumlah bulan lalu Perpanjang. Villa owner otomatis hilang dari publik saat langganan habis (FR-12).">Langganan</PageTitle>
+      <PageTitle sub="Konfirmasi transfer manual: pilih jumlah bulan lalu Perpanjang. Villa owner otomatis hilang dari publik saat langganan habis.">Langganan</PageTitle>
       <Flash pesan={pesan} />
       <form className="mb-4 flex gap-2">
         <select name="status" defaultValue={typeof status === "string" ? status : ""} className={input}>

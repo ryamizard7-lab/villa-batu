@@ -36,7 +36,7 @@ export default async function Campaigns({ searchParams }: PageProps<"/admin/kamp
 
   return (
     <div>
-      <PageTitle sub="Form booking yang terkirim per sumber & kampanye UTM, untuk menilai iklan (FR-27).">Kampanye</PageTitle>
+      <PageTitle sub="Form booking yang terkirim per sumber & kampanye UTM, untuk menilai iklan.">Kampanye</PageTitle>
       <form className="mb-4 flex gap-2">
         <select name="hari" defaultValue={String(days)} className={input}>
           <option value="7">7 hari</option><option value="30">30 hari</option><option value="90">90 hari</option>

@@ -16,12 +16,13 @@ export default async function BantuanPage({ searchParams }: PageProps<"/bantuan"
   const villa = slug ? (await getVillaBySlug(slug))?.villa : undefined;
 
   return (
-    <ProsePage title="Bantuan" lead="Panduan booking aman dan cara menghubungi admin bila ada masalah." draft>
+    <ProsePage title="Bantuan" lead="Panduan booking aman dan cara menghubungi admin bila ada masalah.">
       <Section title="Cara aman booking">
         <ul className="list-inside list-disc space-y-1">
           <li>Pilih villa dengan badge <b>Owner Terverifikasi</b>.</li>
           <li>Transfer DP hanya ke rekening atas nama yang tertera di halaman villa.</li>
           <li>Minta foto atau video terbaru dan konfirmasi alamat lengkap sebelum transfer.</li>
+          <li>Curigai owner yang meminta transfer ke nama lain atau mendesak lunas sebelum kamu melihat alamat lengkap.</li>
           <li>Simpan semua bukti chat dan bukti transfer.</li>
         </ul>
       </Section>

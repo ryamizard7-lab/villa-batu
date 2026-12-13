@@ -13,7 +13,7 @@ export default async function Blocklist({ searchParams }: PageProps<"/admin/blok
   const { data } = await supabase.from("blocklist").select("id, type, reason, created_at").order("created_at", { ascending: false });
   return (
     <div className="space-y-5">
-      <PageTitle sub="Pelaku penipuan tidak bisa mendaftar lagi (FR-14). Nilai disimpan sebagai hash, bukan teks asli.">Daftar blokir</PageTitle>
+      <PageTitle sub="Pelaku penipuan tidak bisa mendaftar lagi. Nilai disimpan sebagai hash, bukan teks asli.">Daftar blokir</PageTitle>
       <Flash pesan={pesan} />
       <Card title="Tambah">
         <form action={addBlock} className="flex flex-wrap gap-2">

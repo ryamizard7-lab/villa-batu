@@ -49,7 +49,7 @@ export default async function AccPage({ searchParams }: PageProps<"/admin/acc">)
 
   return (
     <div>
-      <PageTitle sub="Villa baru wajib lolos 6 poin checklist sebelum tayang (FR-10).">Antrean ACC</PageTitle>
+      <PageTitle sub="Villa baru wajib lolos 6 poin checklist sebelum tayang.">Antrean ACC</PageTitle>
       <Flash pesan={pesan} />
       {(villas ?? []).length === 0 && <Card><p className="text-sm text-muted">Tidak ada villa yang menunggu ACC.</p></Card>}
       <div className="space-y-5">
