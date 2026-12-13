@@ -1,4 +1,4 @@
--- DATA CONTOH untuk pengembangan: 1 owner demo (tidak bisa login) + 6 villa, foto dari picsum.photos.
+-- DATA CONTOH untuk pengembangan: 1 owner demo (login diaktifkan manual di database; sandi ada di .env.akun-demo, tidak ikut repo) + 6 villa, foto dari picsum.photos.
 -- Hapus sebelum beta:  delete from auth.users where id = '00000000-0000-4000-8000-00000000d001';
 do $$
 declare
