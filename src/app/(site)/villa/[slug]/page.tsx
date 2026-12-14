@@ -73,7 +73,7 @@ export default async function VillaDetailPage({ params, searchParams }: PageProp
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <TrackOnMount type="lihat_detail" villaId={villa.id} />
 

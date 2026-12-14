@@ -79,8 +79,8 @@ export function FilterBar({ facilities }: { facilities: Facility[] }) {
   return (
     <>
       {/* Bar yang menempel */}
-      <div className="sticky top-16 z-30 -mx-4 border-b border-line bg-white/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6">
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
+      <div className="full-bleed-bar sticky top-16 z-30 -mx-4 px-4 py-2 sm:-mx-6 sm:px-6">
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto py-0.5">
           <button
             type="button"
             onClick={() => {

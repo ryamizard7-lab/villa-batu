@@ -40,7 +40,7 @@ export default async function VillaListPage({ searchParams }: PageProps<"/villa"
   const mapVillas = toMapVillas(villas, query, f.mode);
 
   return (
-    <div className="mx-auto max-w-[1760px] px-4 pt-3 sm:px-6 lg:pt-5">
+    <div className="mx-auto max-w-7xl px-4 pt-3 sm:px-6 lg:pt-5">
       <div className="mb-3">
         <Suspense>
           {/* key: isian ikut berubah saat pencarian dihapus atau diganti dari tempat lain */}
@@ -82,7 +82,7 @@ export default async function VillaListPage({ searchParams }: PageProps<"/villa"
           </div>
 
           {villas.length ? (
-            <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 md:grid-cols-3 lg:grid-cols-2 2xl:grid-cols-3">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 md:grid-cols-3 lg:grid-cols-2">
               {villas.map((v, i) => (
                 <div key={v.id} data-map-slug={v.slug} className="min-w-0">
                   <VillaCard villa={v} query={query} mode={f.mode} priority={i < 4} />

@@ -40,7 +40,7 @@ export function SearchBar({ initial = {}, compact = false }: Props) {
     : "Tanggal";
 
   return (
-    <div className={compact ? "max-w-4xl" : "max-w-5xl"}>
+    <div className={compact ? undefined : "max-w-5xl"}>
       <form
         onSubmit={(e) => {
           e.preventDefault();

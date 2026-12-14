@@ -23,7 +23,7 @@ export function SectionTabs({ tabs }: { tabs: SectionTab[] }) {
   }, [tabs]);
 
   return (
-    <nav className="sticky top-[65px] z-30 -mx-4 mt-6 border-b border-line bg-white/95 px-4 backdrop-blur sm:-mx-6 sm:px-6" aria-label="Bagian halaman">
+    <nav className="full-bleed-bar sticky top-[65px] z-30 -mx-4 mt-6 px-4 sm:-mx-6 sm:px-6" aria-label="Bagian halaman">
       <ul className="no-scrollbar flex gap-1 overflow-x-auto">
         {tabs.map((t) => (
           <li key={t.id}>

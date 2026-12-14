@@ -63,6 +63,12 @@ a.btn {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+/* Bar menempel: isinya sejajar konten, latar & garis bawahnya selebar layar tanpa membuat halaman bergeser ke samping. */
+.full-bleed-bar { background: #fff; box-shadow: 0 0 0 100vmax #fff; clip-path: inset(0 -100vmax); }
+.full-bleed-bar::after {
+  content: ""; position: absolute; inset: auto 0 0; height: 1px;
+  background: var(--color-line); box-shadow: 0 0 0 100vmax var(--color-line); clip-path: inset(0 -100vmax);
+}
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
