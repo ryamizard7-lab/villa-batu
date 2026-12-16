@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 export const metadata = { title: { default: "Panel admin", template: "%s · Admin" }, robots: { index: false } };
 
 const NAV = [
-  { href: "/admin", label: "Ringkasan" },
+  { href: "/admin", label: "Dashboard" },
   { href: "/admin/acc", label: "Antrean ACC" },
   { href: "/admin/villa", label: "Semua villa" },
   { href: "/admin/perubahan", label: "Perubahan" },
@@ -17,7 +17,6 @@ const NAV = [
   { href: "/admin/kampanye", label: "Kampanye" },
   { href: "/admin/blokir", label: "Blokir" },
   { href: "/admin/aktivitas", label: "Aktivitas" },
-  { href: "/owner", label: "Dashboard owner" },
 ];
 
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {

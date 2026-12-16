@@ -48,13 +48,15 @@ export function AccountMenu() {
         <div className="absolute right-0 top-12 w-60 overflow-hidden rounded-2xl border border-line bg-white py-2 text-sm font-medium shadow-float">
           <p className="truncate px-4 pb-2 text-xs text-muted">{viewer.email}</p>
           <Link href="/favorit" className={item} onClick={() => setOpen(false)}><Heart className="h-4 w-4" /> Favorit</Link>
-          <Link href="/owner" className={item} onClick={() => setOpen(false)}>
-            <LayoutDashboard className="h-4 w-4" />
-            {viewer.role === "user" ? "Villa saya" : "Dashboard owner"}
-          </Link>
+          {viewer.role !== "admin" && (
+            <Link href="/owner" className={item} onClick={() => setOpen(false)}>
+              <LayoutDashboard className="h-4 w-4" />
+              {viewer.role === "user" ? "Villa saya" : "Dashboard owner"}
+            </Link>
+          )}
           <Link href="/akun" className={item} onClick={() => setOpen(false)}><UserRound className="h-4 w-4" /> Akun saya</Link>
           {viewer.role === "admin" && (
-            <Link href="/admin" className={item} onClick={() => setOpen(false)}><Shield className="h-4 w-4" /> Panel admin</Link>
+            <Link href="/admin" className={item} onClick={() => setOpen(false)}><Shield className="h-4 w-4" /> Dashboard admin</Link>
           )}
           <form action="/auth/keluar" method="post" className="border-t border-line">
             <button className={`${item} w-full`}><LogOut className="h-4 w-4" /> Keluar</button>

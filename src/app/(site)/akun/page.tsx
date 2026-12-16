@@ -14,8 +14,9 @@ export default async function AkunPage() {
   const box = "rounded-3xl border border-line p-5 sm:p-6";
   const links = [
     { href: "/favorit", label: "Villa favorit", icon: Heart },
-    { href: "/owner", label: profile.role === "user" ? "Daftarkan & kelola villa" : "Dashboard owner", icon: LayoutDashboard },
-    ...(profile.role === "admin" ? [{ href: "/admin", label: "Panel admin", icon: Shield }] : []),
+    profile.role === "admin"
+      ? { href: "/admin", label: "Dashboard admin", icon: Shield }
+      : { href: "/owner", label: profile.role === "user" ? "Daftarkan & kelola villa" : "Dashboard owner", icon: LayoutDashboard },
   ];
   return (
     <div className="mx-auto max-w-xl space-y-5 px-4 py-8 sm:px-6 sm:py-12">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AlertTriangle, CalendarClock, Clock, Eye, MessageCircle, Send } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { Card, Stat } from "@/components/dash-shell";
@@ -34,6 +35,8 @@ export default async function OwnerHome({ searchParams }: PageProps<"/owner">) {
   const sp = await searchParams;
   const period = sp.periode === "7" ? 7 : 30;
   const { supabase, profile } = await requireUser();
+  // Admin tidak punya villa sendiri; ringkasannya ada di dashboard admin.
+  if (profile.role === "admin") redirect("/admin");
   const today = todayWIB();
 
   const [{ data: villas }, { data: sub }] = await Promise.all([
