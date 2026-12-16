@@ -143,12 +143,14 @@ export function BookingPanel({ villa, booked, specials, initial }: Props) {
           : null);
 
   function buildMessage(code: string) {
+    // "Villa Pinus" sudah diawali kata villa; jangan jadi "villa Villa Pinus".
+    const villaLabel = /^villa\b/i.test(villa.name.trim()) ? villa.name.trim() : `villa ${villa.name.trim()}`;
     const nm = name.trim();
     const catatan = note.trim() || "-";
     if (mode === "nightly") {
-      return `Hai, kami menemukan villa ${villa.name} di ${siteConfig.name}. Kami ingin booking: check-in ${formatDateID(start!)}, check-out ${formatDateID(end!)}, ${arrival ? `perkiraan datang jam ${arrival}` : "jam datang menyusul"}, ${g} orang, atas nama ${nm}. Catatan: ${catatan}. Apakah tersedia? (Kode ${code})`;
+      return `Hai, kami menemukan ${villaLabel} di ${siteConfig.name}. Kami ingin booking: check-in ${formatDateID(start!)}, check-out ${formatDateID(end!)}, ${arrival ? `perkiraan datang jam ${arrival}` : "jam datang menyusul"}, ${g} orang, atas nama ${nm}. Catatan: ${catatan}. Apakah tersedia? (Kode ${code})`;
     }
-    return `Hai, kami menemukan villa ${villa.name} di ${siteConfig.name}. Kami ingin booking per jam: tanggal ${formatDateID(start!)}, jam ${hourStart}–${hourEnd} (${hours} jam), ${g} orang, atas nama ${nm}. Catatan: ${catatan}. Apakah tersedia? (Kode ${code})`;
+    return `Hai, kami menemukan ${villaLabel} di ${siteConfig.name}. Kami ingin booking per jam: tanggal ${formatDateID(start!)}, jam ${hourStart}–${hourEnd} (${hours} jam), ${g} orang, atas nama ${nm}. Catatan: ${catatan}. Apakah tersedia? (Kode ${code})`;
   }
 
   async function submit(e: React.FormEvent) {

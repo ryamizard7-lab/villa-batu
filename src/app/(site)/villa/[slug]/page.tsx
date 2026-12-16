@@ -231,7 +231,7 @@ export default async function VillaDetailPage({ params, searchParams }: PageProp
           </section>
         </div>
 
-        <aside className="lg:sticky lg:top-36 lg:self-start">
+        <aside className="lg:sticky lg:top-36 lg:self-start lg:max-h-[calc(100svh-10rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-card [scrollbar-width:thin]">
           <BookingPanel
             villa={villa}
             booked={booked}
