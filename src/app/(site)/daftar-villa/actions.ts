@@ -1,5 +1,6 @@
 "use server";
 
+import { sanitizeKtp, type KtpData } from "@/lib/ktp";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { cleanFacilities } from "@/lib/custom-facilities";
@@ -27,6 +28,7 @@ export type RegistrationInput = {
   relation: "owner" | "manager";
   rules: string;
   nik: string;
+  ktp: KtpData;
   bank_account_name: string;
   nib_number: string;
   package_id: string;
@@ -91,7 +93,8 @@ export async function submitRegistration(input: RegistrationInput, documents: { 
       min_hours: Math.min(int(input.min_hours, 1) ?? 3, 24),
       relation: input.relation === "manager" ? "manager" : "owner",
       wa_number: wa,
-      nik: input.nik,
+      nik: input.ktp?.nik || input.nik,
+      ktp: sanitizeKtp(input.ktp),
       bank_account_name: input.bank_account_name,
       nib_number: input.nib_number,
       package_id: input.package_id,

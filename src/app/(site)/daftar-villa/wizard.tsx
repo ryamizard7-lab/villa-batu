@@ -13,6 +13,8 @@ import { cn, rupiah } from "@/lib/format";
 import { normalizeWa } from "@/lib/wa";
 import { createClient } from "@/lib/supabase/client";
 import type { Facility } from "@/lib/types";
+import { KtpCapture } from "@/components/ktp-capture";
+import { EMPTY_KTP } from "@/lib/ktp";
 import { submitRegistration, type RegistrationInput } from "./actions";
 
 const LocationPicker = dynamic(() => import("@/components/location-picker").then((m) => m.LocationPicker), {
@@ -38,7 +40,7 @@ const EMPTY: RegistrationInput = {
   name: "", area: "", village: "", address: "", latitude: "", longitude: "", description: "",
   rental_mode: "nightly", capacity: "", bedrooms: "", bathrooms: "", price_weekday: "", price_weekend: "",
   price_hourly: "", min_hours: "3", facilities: [], custom_facilities: [], wa_number: "", relation: "owner", rules: "",
-  nik: "", bank_account_name: "", nib_number: "", package_id: "", agree: false,
+  nik: "", ktp: EMPTY_KTP, bank_account_name: "", nib_number: "", package_id: "", agree: false,
 };
 
 export function RegistrationWizard({ facilities, userId, packages }: { facilities: Facility[]; userId: string; packages: PackageOption[] }) {
@@ -58,12 +60,12 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
     try {
       const saved = JSON.parse(sessionStorage.getItem(DRAFT) ?? "null");
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage hanya ada di browser
-      if (saved) setD((p) => ({ ...p, ...saved, package_id: packages.some((x) => x.id === saved.package_id) ? saved.package_id : p.package_id, nik: "", agree: false }));
+      if (saved) setD((p) => ({ ...p, ...saved, package_id: packages.some((x) => x.id === saved.package_id) ? saved.package_id : p.package_id, nik: "", ktp: EMPTY_KTP, agree: false }));
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps -- draf hanya dibaca sekali
   }, []);
   useEffect(() => {
-    if (d.name) sessionStorage.setItem(DRAFT, JSON.stringify({ ...d, nik: "", agree: false }));
+    if (d.name) sessionStorage.setItem(DRAFT, JSON.stringify({ ...d, nik: "", ktp: EMPTY_KTP, agree: false }));
   }, [d]);
 
   const set = <K extends keyof RegistrationInput>(k: K, v: RegistrationInput[K]) => setD((p) => ({ ...p, [k]: v }));
@@ -85,7 +87,9 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
     }
     if (s === 4) {
       if (!normalizeWa(d.wa_number)) return "Nomor WhatsApp tidak valid. Contoh: 081234567890.";
-      if (!/^\d{16}$/.test(d.nik)) return "NIK harus 16 angka sesuai KTP.";
+      if (!files.ktp) return "Ambil foto KTP dulu.";
+      if (!/^\d{16}$/.test(d.ktp.nik)) return "NIK harus 16 angka. Cek lagi hasil bacaan KTP.";
+      if (d.ktp.nama.trim().length < 3) return "Isi nama sesuai KTP.";
       if (d.bank_account_name.trim().length < 3) return "Isi nama pemilik rekening.";
       const missing = docs.find((x) => !files[x.type]);
       if (missing) return `Dokumen belum diunggah: ${missing.label}.`;
@@ -292,11 +296,6 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
               <span className="mt-1 block text-xs font-normal text-muted">Tidak ditampilkan di halaman. Tamu baru melihatnya setelah mengisi form booking.</span>
             </label>
             <label className={lbl}>
-              NIK (sesuai KTP)
-              <input className={input} inputMode="numeric" autoComplete="off" maxLength={16} value={d.nik} onChange={(e) => set("nik", e.target.value.replace(/\D/g, ""))} placeholder="16 angka" />
-              <span className="mt-1 block text-xs font-normal text-muted">Hanya dilihat admin untuk verifikasi.</span>
-            </label>
-            <label className={lbl}>
               Nama pemilik rekening
               <input className={input} value={d.bank_account_name} onChange={(e) => set("bank_account_name", e.target.value)} placeholder="Nama di rekening tempat tamu transfer" maxLength={80} />
               <span className="mt-1 block text-xs font-normal text-muted">Ditampilkan ke tamu supaya mereka tidak salah transfer. Nomor rekening tidak kami minta.</span>
@@ -307,9 +306,18 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
               <span className="mt-1 block text-xs font-normal text-muted">Tidak wajib. Kalau diisi dan cocok, villamu mendapat tanda &ldquo;Berizin&rdquo;.</span>
             </label>
             <div className="space-y-3">
-              <p className={lbl}>Dokumen verifikasi</p>
-              <p className="-mt-2 text-xs text-muted">Hanya bisa dibuka admin. Foto KTP dihapus 30 hari setelah villa disetujui.</p>
-              {docs.map((doc) => (
+              <KtpCapture
+                file={files.ktp ?? null}
+                data={d.ktp}
+                onFile={(f) => {
+                  setFiles((p) => ({ ...p, ktp: f }));
+                  setUploaded((p) => ({ ...p, ktp: "" }));
+                }}
+                onData={(k) => setD((p) => ({ ...p, ktp: k, nik: k.nik }))}
+              />
+              <p className={lbl}>Dokumen lain</p>
+              <p className="-mt-2 text-xs text-muted">Hanya bisa dibuka admin.</p>
+              {docs.filter((doc) => doc.type !== "ktp").map((doc) => (
                 <label key={doc.type} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-line p-4 hover:border-brand-600 has-focus-visible:ring-2 has-focus-visible:ring-brand-600">
                   <FileUp className="h-6 w-6 shrink-0 text-brand-600" />
                   <span className="min-w-0 flex-1">
@@ -350,6 +358,7 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
                 ["Fasilitas", `${d.facilities.length + d.custom_facilities.length} dipilih`],
                 ["WhatsApp", d.wa_number],
                 ["Titik peta", `${d.latitude}, ${d.longitude}`],
+                ["Nama di KTP", `${d.ktp.nama} · NIK ${d.ktp.nik}`],
                 ["Rekening a.n.", d.bank_account_name],
                 ["Dokumen", docs.filter((x) => files[x.type]).map((x) => x.label).join(", ") || "-"],
               ].map(([k, v]) => (

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Fragment } from "react";
+import { KTP_FIELDS, type KtpData } from "@/lib/ktp";
 import { Card } from "@/components/dash-shell";
 import { requireAdmin } from "@/lib/auth";
 import { areaLabel, rupiah } from "@/lib/format";
@@ -28,7 +30,7 @@ export default async function AccPage({ searchParams }: PageProps<"/admin/acc">)
   const [{ data: villas }, { data: packages }] = await Promise.all([
     supabase
       .from("villas")
-      .select("id, name, slug, area, village, address, latitude, longitude, rental_mode, price_weekday, price_hourly, capacity, relation, nib_number, nib_verified_at, created_at, owner_id, profiles!villas_owner_id_fkey(full_name, email, phone_wa, nik, bank_account_name, subscriptions(status, package_id)), villa_contacts(wa_number), villa_photos(count), approval_checklists(*)")
+      .select("id, name, slug, area, village, address, latitude, longitude, rental_mode, price_weekday, price_hourly, capacity, relation, nib_number, nib_verified_at, created_at, owner_id, profiles!villas_owner_id_fkey(full_name, email, phone_wa, nik, ktp_data, bank_account_name, subscriptions(status, package_id)), villa_contacts(wa_number), villa_photos(count), approval_checklists(*)")
       .eq("status", "submitted")
       .order("created_at"),
     supabase.from("packages").select("id, name, trial_days").eq("is_active", true).order("price_monthly"),
@@ -54,7 +56,7 @@ export default async function AccPage({ searchParams }: PageProps<"/admin/acc">)
       {(villas ?? []).length === 0 && <Card><p className="text-sm text-muted">Tidak ada villa yang menunggu ACC.</p></Card>}
       <div className="space-y-5">
         {(villas ?? []).map((v) => {
-          const owner = v.profiles as unknown as { full_name: string | null; email: string | null; phone_wa: string | null; nik: string | null; bank_account_name: string | null; subscriptions: unknown } | null;
+          const owner = v.profiles as unknown as { full_name: string | null; email: string | null; phone_wa: string | null; nik: string | null; ktp_data: Partial<KtpData> | null; bank_account_name: string | null; subscriptions: unknown } | null;
           const sub = [owner?.subscriptions].flat()[0] as { status: string; package_id: string } | null | undefined;
           const dup = similar.get(v.id) ?? [];
           const cl = (Array.isArray(v.approval_checklists) ? v.approval_checklists[0] : v.approval_checklists) as Record<string, boolean> | null;
@@ -69,6 +71,21 @@ export default async function AccPage({ searchParams }: PageProps<"/admin/acc">)
                   <dt className="text-muted">Hubungan</dt><dd>{v.relation === "manager" ? "Pengelola (perlu surat kuasa)" : "Pemilik"}</dd>
                   <dt className="text-muted">WA villa</dt><dd>{wa?.wa_number ?? "—"}</dd>
                   <dt className="text-muted">NIK</dt><dd>{owner?.nik ?? "—"}</dd>
+                  {owner?.ktp_data && (
+                    <>
+                      <dt className="text-muted">Data KTP</dt>
+                      <dd>
+                        <details>
+                          <summary className="cursor-pointer text-brand-700 underline">{owner.ktp_data.nama || "Lihat"} · cocokkan dengan foto KTP</summary>
+                          <dl className="mt-1 grid grid-cols-[8rem_1fr] gap-y-0.5 text-xs">
+                            {KTP_FIELDS.filter((f) => f.key !== "nik" && owner.ktp_data?.[f.key]).map((f) => (
+                              <Fragment key={f.key}><dt className="text-muted">{f.label}</dt><dd>{owner.ktp_data?.[f.key]}</dd></Fragment>
+                            ))}
+                          </dl>
+                        </details>
+                      </dd>
+                    </>
+                  )}
                   <dt className="text-muted">Lokasi</dt><dd>{areaLabel(v.area)}{v.village ? `, ${v.village}` : ""} · {v.address ?? "alamat belum diisi"}</dd>
                   <dt className="text-muted">Peta</dt>
                   <dd>{v.latitude ? <a className="text-brand-700 underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${v.latitude},${v.longitude}`}>Buka Google Maps</a> : "belum diisi"}</dd>
