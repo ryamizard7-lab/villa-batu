@@ -100,6 +100,7 @@ export function KtpCapture({
   onData: (d: KtpData) => void;
 }) {
   const [camera, setCamera] = useState(false);
+  const [mirror, setMirror] = useState(false);
   const [camError, setCamError] = useState<string | null>(null);
   const [reading, setReading] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -129,6 +130,8 @@ export function KtpCapture({
         audio: false,
       });
       stream.current = s;
+      // Kamera depan / webcam laptop ditampilkan seperti cermin; kamera belakang tidak.
+      setMirror(s.getVideoTracks()[0]?.getSettings().facingMode !== "environment");
       setCamera(true);
       requestAnimationFrame(() => {
         if (video.current) {
@@ -174,8 +177,11 @@ export function KtpCapture({
     const vr = v.getBoundingClientRect(), fr = f.getBoundingClientRect();
     const scale = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight);
     const offX = (v.videoWidth * scale - vr.width) / 2, offY = (v.videoHeight * scale - vr.height) / 2;
-    const sx = (fr.left - vr.left + offX) / scale, sy = (fr.top - vr.top + offY) / scale;
     const sw = fr.width / scale, sh = fr.height / scale;
+    let sx = (fr.left - vr.left + offX) / scale;
+    const sy = (fr.top - vr.top + offY) / scale;
+    // Pratinjau dicerminkan, foto yang dibaca tidak (supaya tulisan KTP tetap terbaca).
+    if (mirror) sx = v.videoWidth - sx - sw;
     const c = document.createElement("canvas");
     c.width = Math.round(sw);
     c.height = Math.round(sh);
@@ -280,7 +286,7 @@ export function KtpCapture({
             </button>
           </div>
           <div className="relative flex-1 overflow-hidden">
-            <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-cover" />
+            <video ref={video} playsInline muted className={cn("absolute inset-0 h-full w-full object-cover", mirror && "-scale-x-100")} />
             <div className="absolute inset-0 grid place-items-center p-5">
               <div
                 ref={frame}
