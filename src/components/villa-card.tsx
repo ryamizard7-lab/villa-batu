@@ -4,6 +4,7 @@ import { BadgeCheck, Star } from "lucide-react";
 import type { PublicVilla } from "@/lib/types";
 import { areaLabel, cn, photoUrl, rupiah, startingPrice } from "@/lib/format";
 import { FavoriteButton } from "./favorite-button";
+import { formatKm, kmToCenter } from "@/lib/city-center";
 
 /** Kartu villa ala Airbnb: foto persegi, teks ringkas, tombol favorit. */
 export function VillaCard({
@@ -20,6 +21,7 @@ export function VillaCard({
   mode?: "nightly" | "hourly";
 }) {
   const price = startingPrice(villa, mode);
+  const km = kmToCenter(villa);
   return (
     <Link href={`/villa/${villa.slug}${query}`} className={cn("group block min-w-0", className)}>
       <div className="relative aspect-square overflow-hidden rounded-2xl bg-surface sm:aspect-[20/19]">
@@ -53,6 +55,7 @@ export function VillaCard({
           {villa.village ? `${villa.village}, ` : ""}
           {areaLabel(villa.area).replace("Kec. ", "")} · {villa.capacity} tamu
         </p>
+        {km != null && <p className="truncate text-muted">{formatKm(km)} ke Alun-alun</p>}
         <p>
           <span className="font-semibold text-ink">{rupiah(price.amount)}</span>
           <span className="text-muted"> / {price.unit}</span>

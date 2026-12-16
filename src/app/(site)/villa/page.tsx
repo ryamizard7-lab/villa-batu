@@ -29,13 +29,14 @@ export default async function VillaListPage({ searchParams }: PageProps<"/villa"
   const query = carry.size ? `?${carry}` : "";
 
   const summary = [
-    f.area ? areaLabel(f.area) : "Semua area",
+    f.area ? areaLabel(f.area) : f.center ? null : "Semua area",
+    f.center ? "Pusat kota (3 km dari Alun-alun)" : null,
     f.checkIn ? `${formatDateID(f.checkIn, { day: "numeric", month: "short" })}${f.checkOut ? ` – ${formatDateID(f.checkOut, { day: "numeric", month: "short" })}` : ""}` : null,
     f.guests ? `${f.guests}+ orang` : null,
     f.mode ? (f.mode === "hourly" ? "Sewa per jam" : "Sewa per malam") : null,
   ].filter(Boolean);
 
-  const filtered = Boolean(f.q || f.area || f.min || f.max || f.guests || f.checkIn || f.facilities?.length || f.bedrooms || f.mode);
+  const filtered = Boolean(f.q || f.area || f.min || f.max || f.guests || f.checkIn || f.facilities?.length || f.bedrooms || f.mode || f.center);
 
   const mapVillas = toMapVillas(villas, query, f.mode);
 

@@ -29,7 +29,6 @@ const STEPS = ["Data villa", "Lokasi", "Harga & kapasitas", "Fasilitas", "Kontak
 type Doc = { type: string; label: string; hint: string };
 const docsFor = (relation: string): Doc[] => [
   { type: "ktp", label: "Foto KTP", hint: "Wajib · tulisan terbaca jelas" },
-  { type: "selfie_ktp", label: "Selfie dengan KTP", hint: "Wajib · wajah dan KTP terlihat jelas" },
   relation === "manager"
     ? { type: "power_of_attorney", label: "Surat kuasa dari pemilik", hint: "Wajib untuk pengelola" }
     : { type: "ownership", label: "Bukti kepemilikan", hint: "Wajib · SHM, PBB, atau perjanjian sewa" },
@@ -309,7 +308,7 @@ export function RegistrationWizard({ facilities, userId, packages }: { facilitie
             </label>
             <div className="space-y-3">
               <p className={lbl}>Dokumen verifikasi</p>
-              <p className="-mt-2 text-xs text-muted">Hanya bisa dibuka admin. Foto KTP & selfie dihapus 30 hari setelah villa disetujui.</p>
+              <p className="-mt-2 text-xs text-muted">Hanya bisa dibuka admin. Foto KTP dihapus 30 hari setelah villa disetujui.</p>
               {docs.map((doc) => (
                 <label key={doc.type} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-line p-4 hover:border-brand-600 has-focus-visible:ring-2 has-focus-visible:ring-brand-600">
                   <FileUp className="h-6 w-6 shrink-0 text-brand-600" />

@@ -1,6 +1,7 @@
 import "server-only";
 import { publicClient } from "./supabase/public";
 import type { BookedSlot, Facility, PublicVilla, SpecialPrice, VillaPhoto, VillaReview } from "./types";
+import { kmToCenter, inCityCenter } from "./city-center";
 import { addDays, areaLabel, daysAgo, isDate, startingPrice, todayWIB } from "./format";
 
 export type NearbyRow = { id: string; category: string; name: string; distance_m: number };
@@ -16,8 +17,15 @@ export type VillaFilters = {
   q?: string;
   bedrooms?: number;
   mode?: "nightly" | "hourly";
-  sort?: "rekomendasi" | "termurah" | "kapasitas" | "rating";
+  center?: boolean;
+  sort?: "rekomendasi" | "termurah" | "kapasitas" | "rating" | "pusat";
 };
+
+/** Id villa yang punya fasilitas tertentu (mis. kolam-renang), untuk section beranda. */
+export async function villaIdsWithFacility(slug: string): Promise<Set<string>> {
+  const { data } = await publicClient().from("villa_facilities").select("villa_id, facilities!inner(slug)").eq("facilities.slug", slug);
+  return new Set((data ?? []).map((r) => r.villa_id as string));
+}
 
 export function parseFilters(sp: Record<string, string | string[] | undefined>): VillaFilters {
   const s = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
@@ -44,7 +52,8 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
     q: s("q")?.trim().slice(0, 100) || undefined,
     bedrooms: n("kamar"),
     mode: (["nightly", "hourly"] as const).find((x) => x === s("mode")),
-    sort: (["rekomendasi", "termurah", "kapasitas", "rating"] as const).find((x) => x === sort),
+    center: s("pusat") === "1" || undefined,
+    sort: (["rekomendasi", "termurah", "kapasitas", "rating", "pusat"] as const).find((x) => x === sort),
   };
 }
 
@@ -108,6 +117,8 @@ export async function listVillas(f: VillaFilters = {}) {
     villas = villas.filter((v) => (score!.get(v.id) ?? 0) > 0);
   }
 
+  if (f.center) villas = villas.filter(inCityCenter);
+
   const stale = (v: PublicVilla) => ((daysAgo(v.calendar_confirmed_at) ?? 999) > 14 ? 1 : 0);
   switch (f.sort) {
     case "termurah":
@@ -116,6 +127,9 @@ export async function listVillas(f: VillaFilters = {}) {
       break;
     case "kapasitas":
       villas.sort((a, b) => b.capacity - a.capacity);
+      break;
+    case "pusat":
+      villas.sort((a, b) => (kmToCenter(a) ?? 99) - (kmToCenter(b) ?? 99));
       break;
     case "rating":
       villas.sort((a, b) => (b.rating_avg ?? 0) - (a.rating_avg ?? 0) || b.rating_count - a.rating_count);

@@ -14,7 +14,7 @@ const faqs = [
   ["Harga di halaman villa sudah final?", "Itu perkiraan dari harga dasar dan harga khusus. Harga final dikonfirmasi owner lewat WhatsApp."],
   ["Siapa yang bisa menulis ulasan?", "Hanya tamu yang menerima link ulasan dari owner setelah menginap. Satu link untuk satu ulasan, dan owner tidak bisa menghapus ulasan."],
   ["Di mana alamat lengkap villa?", "Peta menampilkan titik perkiraan. Alamat lengkap diberikan owner lewat WhatsApp saat booking."],
-  ["Saya punya villa, apa syarat mendaftar?", "KTP, selfie dengan KTP, bukti kepemilikan atau surat kuasa, titik lokasi, dan minimal 3 foto villa. NIB tidak wajib."],
+  ["Saya punya villa, apa syarat mendaftar?", "Foto KTP, bukti kepemilikan atau surat kuasa, titik lokasi, dan minimal 3 foto villa. NIB tidak wajib."],
   ["Bagaimana bila ada masalah dengan owner?", "Kirim laporan lewat halaman Bantuan. Admin merespons maksimal 1 × 24 jam."],
 ];
 

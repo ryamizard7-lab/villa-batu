@@ -4,7 +4,8 @@ import { BadgeCheck, ChevronRight, HandCoins, MessageCircle, ShieldCheck } from 
 import { SearchBar } from "@/components/search-bar";
 import { VillaRail } from "@/components/villa-card";
 import { AreaMapLazy } from "@/components/home/area-map-lazy";
-import { listVillas } from "@/lib/villas";
+import { listVillas, villaIdsWithFacility } from "@/lib/villas";
+import { CITY_CENTER_DESC, inCityCenter, kmToCenter } from "@/lib/city-center";
 import { toMapVillas } from "@/lib/map-villas";
 import { siteConfig } from "@/config/site";
 import { AREA_ZONES, ATTRACTIONS } from "@/config/map";
@@ -18,15 +19,20 @@ const perks = [
 ];
 
 export default async function HomePage() {
-  const villas = await listVillas();
-  const rails = [
+  const [villas, pool] = await Promise.all([listVillas(), villaIdsWithFacility("kolam-renang")]);
+  const center = villas.filter(inCityCenter).sort((a, b) => kmToCenter(a)! - kmToCenter(b)!);
+  // Section disusun menurut kebutuhan turis, bukan menurut kecamatan (wilayah tetap bisa dipilih di peta di bawah).
+  const rails: { title: string; sub?: string; href: string; items: typeof villas }[] = [
     { title: "Villa pilihan", href: "/villa", items: villas.slice(0, 10) },
-    ...siteConfig.areas.map((a) => ({
-      title: `Villa di ${a.label}`,
-      href: `/villa?area=${a.value}`,
-      items: villas.filter((v) => v.area === a.value).slice(0, 10),
-    })),
+    { title: "Dekat pusat kota", sub: CITY_CENTER_DESC, href: "/villa?pusat=1&urut=pusat", items: center.slice(0, 10) },
+    { title: "Ada kolam renang", href: "/villa?fasilitas=kolam-renang", items: villas.filter((v) => pool.has(v.id)).slice(0, 10) },
+    { title: "Villa besar, 6 kamar tidur atau lebih", href: "/villa?kamar=6", items: villas.filter((v) => v.bedrooms >= 6).slice(0, 10) },
     { title: "Muat rombongan 20+ orang", href: "/villa?tamu=20", items: villas.filter((v) => v.capacity >= 20).slice(0, 10) },
+    {
+      title: "Hemat, di bawah Rp1 juta per malam",
+      href: "/villa?max=1000000&urut=termurah",
+      items: villas.filter((v) => v.rental_mode !== "hourly" && (v.price_weekday ?? 0) > 0 && v.price_weekday! <= 1_000_000).slice(0, 10),
+    },
   ].filter((r) => r.items.length > 0);
 
   const mapVillas = toMapVillas(villas);
@@ -56,10 +62,13 @@ export default async function HomePage() {
         {rails.length ? (
           rails.map((r, i) => (
             <section key={r.title}>
-              <Link href={r.href} className="group mb-3 inline-flex items-center gap-1">
-                <h2 className="text-lg font-bold tracking-tight sm:text-xl">{r.title}</h2>
-                <ChevronRight className="h-5 w-5 transition group-hover:translate-x-0.5" aria-hidden />
-              </Link>
+              <div className="mb-3">
+                <Link href={r.href} className="group inline-flex items-center gap-1">
+                  <h2 className="text-lg font-bold tracking-tight sm:text-xl">{r.title}</h2>
+                  <ChevronRight className="h-5 w-5 transition group-hover:translate-x-0.5" aria-hidden />
+                </Link>
+                {r.sub && <p className="text-sm text-muted">{r.sub}</p>}
+              </div>
               <VillaRail villas={r.items} priorityCount={i === 0 ? 3 : 0} />
             </section>
           ))
@@ -71,10 +80,16 @@ export default async function HomePage() {
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-12">
         <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">Peta area & wisata terdekat</h2>
         <p className="mb-4 text-sm text-muted sm:text-base">
-          Kota Batu terbagi 3 kecamatan dan 24 desa/kelurahan. Geser dan zoom peta seperti Google Maps (Ctrl + scroll di laptop, dua jari di HP). Klik wilayah untuk melihat villa di sana, atau klik tempat wisata untuk mencari villa di dekatnya.
+          Kota Batu terbagi 3 kecamatan dan 24 desa/kelurahan. Lingkaran oranye adalah pusat kota, yaitu radius 3 km dari Alun-Alun Kota Batu. Geser dan zoom peta seperti Google Maps (Ctrl + scroll di laptop, dua jari di HP). Klik wilayah untuk melihat villa di sana, atau klik tempat wisata untuk mencari villa di dekatnya.
         </p>
         <AreaMapLazy villas={mapVillas} />
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Link href="/villa?pusat=1&urut=pusat" className="rounded-2xl border border-accent-300 bg-accent-50 p-4 transition hover:shadow-card">
+            <h3 className="font-bold">Pusat kota</h3>
+            <p className="text-sm text-muted">3 km dari Alun-alun, paling ramai dan dekat ke mana-mana</p>
+            <p className="mt-2 text-xs text-ink/70">Dekat: Museum Angkut, Jatim Park 1 & 2, BNS</p>
+            <p className="mt-2 text-sm font-semibold text-brand-700">{center.length} villa →</p>
+          </Link>
           {AREA_ZONES.map((z) => {
             const near = ATTRACTIONS.filter((a) => Math.hypot(a.pos[0] - z.center[0], a.pos[1] - z.center[1]) < 0.035).slice(0, 3);
             return (

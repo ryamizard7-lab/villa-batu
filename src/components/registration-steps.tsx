@@ -3,7 +3,7 @@ import { BadgeCheck, Camera, ClipboardList, FileCheck2, UserPlus } from "lucide-
 export const REGISTRATION_STEPS = [
   { icon: UserPlus, title: "Buat akun", body: "Daftar pakai email atau Google. Gratis, 1 menit." },
   { icon: ClipboardList, title: "Isi data villa", body: "Nama, lokasi, harga, kapasitas, fasilitas, dan nomor WhatsApp. Ada panduan langkah demi langkah." },
-  { icon: FileCheck2, title: "Unggah dokumen", body: "Foto KTP, selfie dengan KTP, dan bukti kepemilikan atau izin kelola. Hanya admin yang bisa melihat." },
+  { icon: FileCheck2, title: "Unggah dokumen", body: "Foto KTP dan bukti kepemilikan atau surat kuasa pengelola. Hanya admin yang bisa melihat." },
   { icon: Camera, title: "Tambah foto villa", body: "Unggah foto terbaik dari HP. Sesuai paket, maksimal 10–30 foto." },
   { icon: BadgeCheck, title: "Dicek admin & tayang", body: "Admin memeriksa dokumen dan lokasi (1–2 hari kerja). Setelah ACC, villa tayang dan trial gratis dimulai." },
 ] as const;

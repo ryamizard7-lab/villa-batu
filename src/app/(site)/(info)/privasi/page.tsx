@@ -24,9 +24,9 @@ export default function PrivasiPage() {
       <Section title="Data akun dan owner">
         <ul className="list-outside list-disc pl-5 space-y-1">
           <li>Akun: nama, email, dan nomor WhatsApp bila diisi. Bila masuk dengan Google, kami menerima nama dan email dari Google.</li>
-          <li>Pengajuan villa: NIK, foto KTP, selfie dengan KTP, bukti kepemilikan atau surat kuasa, nama pemilik rekening, dan NIB bila diisi.</li>
+          <li>Pengajuan villa: NIK, foto KTP, bukti kepemilikan atau surat kuasa, nama pemilik rekening, dan NIB bila diisi.</li>
           <li>Dokumen disimpan di tempat tertutup yang hanya bisa dibuka admin dengan tautan sementara.</li>
-          <li>Foto KTP dan selfie dihapus setelah 30 hari sejak villa disetujui.</li>
+          <li>Foto KTP dihapus setelah 30 hari sejak villa disetujui.</li>
           <li>Yang tampil ke publik: data villa, foto, titik perkiraan, dan nama rekening yang sudah diperiksa. Alamat lengkap tidak ditampilkan. Nomor WhatsApp villa baru terbuka setelah tamu mengirim form booking.</li>
         </ul>
       </Section>

@@ -1,7 +1,7 @@
 import "server-only";
 import type { createClient } from "./supabase/server";
 
-/** Hapus KTP & selfie 30 hari setelah owner terverifikasi (FR-15, Kebijakan Privasi). */
+/** Hapus KTP (dan selfie lama) 30 hari setelah owner terverifikasi (FR-15, Kebijakan Privasi). */
 export async function purgeOldIdentityDocs(supabase: Awaited<ReturnType<typeof createClient>>) {
   const limit = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const { data } = await supabase

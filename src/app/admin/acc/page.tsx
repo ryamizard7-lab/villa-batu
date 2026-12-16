@@ -10,7 +10,7 @@ import { btn, btnDanger, btnGhost, fmtTs, Flash, input, PageTitle, statusLabel }
 export const metadata = { title: "Antrean ACC" };
 
 const CHECKS = [
-  ["ktp_selfie_match", "KTP cocok dengan selfie"],
+  ["ktp_selfie_match", "KTP asli & cocok dengan orang yang dihubungi"],
   ["name_matches_ownership", "Nama KTP = nama di bukti kepemilikan / surat kuasa"],
   ["call_or_visit", "Sudah telepon / video call / kunjungan"],
   ["photos_lens_ok", "Foto dicek Google Lens (bukan curian)"],

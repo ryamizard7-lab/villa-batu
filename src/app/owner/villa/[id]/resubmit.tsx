@@ -32,7 +32,6 @@ const MIME: Record<string, string> = { pdf: "application/pdf", png: "image/png",
 export function DocumentUpload({ villaId, userId, relation }: { villaId: string; userId: string; relation: string }) {
   const types: [string, string][] = [
     ["ktp", "KTP"],
-    ["selfie_ktp", "Selfie + KTP"],
     relation === "manager" ? ["power_of_attorney", "Surat kuasa"] : ["ownership", "Bukti kepemilikan"],
   ];
   const [busy, setBusy] = useState<string | null>(null);

@@ -6,6 +6,7 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/format";
 import { PriceInput } from "./price-input";
+import { CITY_CENTER_DESC } from "@/lib/city-center";
 import type { Facility } from "@/lib/types";
 
 const SORTS = [
@@ -13,6 +14,7 @@ const SORTS = [
   ["termurah", "Termurah"],
   ["kapasitas", "Kapasitas terbesar"],
   ["rating", "Rating tertinggi"],
+  ["pusat", "Terdekat ke pusat kota"],
 ] as const;
 
 const PRICES = [
@@ -31,7 +33,7 @@ const SECTIONS = [
   ["f-fasilitas", "Fasilitas"],
 ] as const;
 
-const KEYS = ["urut", "area", "min", "max", "tamu", "kamar", "mode", "fasilitas"] as const;
+const KEYS = ["urut", "area", "pusat", "min", "max", "tamu", "kamar", "mode", "fasilitas"] as const;
 type State = Record<(typeof KEYS)[number], string>;
 
 function fromParams(sp: URLSearchParams): State {
@@ -49,7 +51,7 @@ export function FilterBar({ facilities }: { facilities: Facility[] }) {
   const body = useRef<HTMLDivElement>(null);
 
   const current = fromParams(sp);
-  const activeCount = (["area", "min", "max", "tamu", "kamar", "mode", "fasilitas"] as const).filter((k) => current[k]).length;
+  const activeCount = (["area", "pusat", "min", "max", "tamu", "kamar", "mode", "fasilitas"] as const).filter((k) => current[k]).length;
 
   function push(next: Partial<State>) {
     const p = new URLSearchParams(sp.toString());
@@ -106,6 +108,15 @@ export function FilterBar({ facilities }: { facilities: Facility[] }) {
               {a.label.replace("Kec. ", "")}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => push({ pusat: current.pusat ? "" : "1" })}
+            aria-pressed={!!current.pusat}
+            title="Radius 3 km dari Alun-Alun Kota Batu"
+            className={cn("shrink-0 rounded-full border px-4 py-2 text-sm font-medium", current.pusat ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line hover:border-ink")}
+          >
+            Pusat kota
+          </button>
           <select
             value={current.urut || "rekomendasi"}
             onChange={(e) => push({ urut: e.target.value })}
@@ -188,6 +199,10 @@ export function FilterBar({ facilities }: { facilities: Facility[] }) {
                       <button key={a.value} type="button" onClick={() => set("area", a.value)} className={chip(s.area === a.value)}>{a.label}</button>
                     ))}
                   </div>
+                  <button type="button" onClick={() => set("pusat", s.pusat ? "" : "1")} aria-pressed={!!s.pusat} className={cn(chip(!!s.pusat), "mt-3")}>
+                    Pusat kota saja
+                  </button>
+                  <p className="mt-2 text-xs text-muted">{CITY_CENTER_DESC}</p>
                 </section>
 
                 <section id="f-harga">

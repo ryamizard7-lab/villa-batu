@@ -6,6 +6,7 @@ import type { FeatureCollection, MultiPolygon } from "geojson";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { ATTRACTIONS } from "@/config/map";
+import { cityCenterCircle } from "@/lib/city-center";
 
 export type MapVilla = {
   slug: string;
@@ -158,6 +159,19 @@ export function AreaMap({ villas, variant = "home" }: { villas: MapVilla[]; vari
             "text-letter-spacing": 0.08,
           },
           paint: { "text-color": TEXT_BY_AREA as never, "text-halo-color": "#ffffff", "text-halo-width": 2 },
+        });
+
+        // Lingkaran "pusat kota" supaya turis tahu wilayah yang dimaksud.
+        map.addSource("pusat", { type: "geojson", data: cityCenterCircle() });
+        map.addLayer({ id: "pusat-fill", type: "fill", source: "pusat", filter: ["==", "$type", "Polygon"], paint: { "fill-color": "#f59e0b", "fill-opacity": 0.08 } });
+        map.addLayer({ id: "pusat-line", type: "line", source: "pusat", filter: ["==", "$type", "Polygon"], paint: { "line-color": "#d97706", "line-width": 2, "line-dasharray": [2, 1.5] } });
+        map.addLayer({
+          id: "pusat-label",
+          type: "symbol",
+          source: "pusat",
+          filter: ["==", "$type", "Point"],
+          layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-letter-spacing": 0.1 },
+          paint: { "text-color": "#b45309", "text-halo-color": "#ffffff", "text-halo-width": 2 },
         });
 
         let hovered: string | number | undefined;
