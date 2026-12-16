@@ -1,4 +1,5 @@
 import { Card } from "@/components/dash-shell";
+import { SubmitButton } from "@/components/submit-button";
 import { PriceInput } from "@/components/price-input";
 import { requireAdmin } from "@/lib/auth";
 import { savePackage } from "../actions";
@@ -19,7 +20,7 @@ function PackageForm({ p }: { p?: Pkg }) {
       <label className="text-xs font-semibold">Prioritas tampil<input name="display_priority" type="number" defaultValue={p?.display_priority ?? 0} className={`${input} mt-1 w-full`} /></label>
       <div className="flex items-center gap-3">
         <label className="flex items-center gap-1 text-xs font-semibold"><input type="checkbox" name="is_active" defaultChecked={p?.is_active ?? true} className="h-4 w-4 accent-brand-600" /> Aktif</label>
-        <button className={btn}>{p ? "Simpan" : "Tambah"}</button>
+        <SubmitButton className={btn}>{p ? "Simpan" : "Tambah"}</SubmitButton>
       </div>
     </form>
   );

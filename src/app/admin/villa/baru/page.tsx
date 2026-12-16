@@ -1,4 +1,5 @@
 import { Card } from "@/components/dash-shell";
+import { SubmitButton } from "@/components/submit-button";
 import { requireAdmin } from "@/lib/auth";
 import { siteConfig } from "@/config/site";
 import { createVillaForOwner } from "../../actions";
@@ -37,7 +38,7 @@ export default async function NewVilla({ searchParams }: PageProps<"/admin/villa
             <ModeFields />
           </div>
           <label className="block text-sm font-semibold">Nomor WA tujuan booking<input name="wa_number" required inputMode="tel" className={field} placeholder="081234567890" /></label>
-          <button className={btn}>Buat & lanjut isi detail</button>
+          <SubmitButton className={btn}>Buat & lanjut isi detail</SubmitButton>
         </form>
       </Card>
     </div>

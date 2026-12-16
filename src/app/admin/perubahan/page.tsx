@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { SubmitButton } from "@/components/submit-button";
 import { photoUrl } from "@/lib/format";
 import { Card } from "@/components/dash-shell";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -65,7 +66,7 @@ export default async function Changes({ searchParams }: PageProps<"/admin/peruba
                 </p>
               ) : null}
               <div className="mt-4 flex gap-2">
-                <form action={decideChange.bind(null, c.id, true)}><button className={btn}>Setujui & terapkan</button></form>
+                <form action={decideChange.bind(null, c.id, true)}><SubmitButton className={btn}>Setujui & terapkan</SubmitButton></form>
                 <form action={decideChange.bind(null, c.id, false)}><ConfirmButton className={btnDanger} message="Tolak usulan ini? Villa tetap memakai data lama.">Tolak</ConfirmButton></form>
               </div>
             </Card>

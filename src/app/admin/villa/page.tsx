@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/submit-button";
 import { requireAdmin } from "@/lib/auth";
 import { areaLabel, daysAgo } from "@/lib/format";
 import { saveVerification, setVillaStatus } from "../actions";
@@ -59,7 +60,7 @@ export default async function AdminVillas({ searchParams }: PageProps<"/admin/vi
                       {v.approved_at && v.status !== "submitted" && (
                         <form action={setVillaStatus.bind(null, v.id)}>
                           <input type="hidden" name="status" value={shown ? "inactive" : "published"} />
-                          <button className="rounded-lg border border-line px-3 py-1 text-xs font-semibold">{shown ? "Nonaktifkan" : "Tayangkan lagi"}</button>
+                          <SubmitButton className="rounded-lg border border-line px-3 py-1 text-xs font-semibold">{shown ? "Nonaktifkan" : "Tayangkan lagi"}</SubmitButton>
                         </form>
                       )}
                     </div>
@@ -70,7 +71,7 @@ export default async function AdminVillas({ searchParams }: PageProps<"/admin/vi
                         <input name="bank_account_name" defaultValue={o?.bank_account_name ?? ""} placeholder="Nama rekening" aria-label="Nama rekening" className="rounded-lg border border-line px-2 py-1" />
                         <input name="nib_number" defaultValue={v.nib_number ?? ""} placeholder="NIB (opsional)" aria-label="NIB" className="rounded-lg border border-line px-2 py-1" />
                         <label className="flex items-center gap-1"><input type="checkbox" name="nib_ok" defaultChecked={!!v.nib_verified_at} className="h-4 w-4 accent-brand-600" /> NIB cocok</label>
-                        <button className="rounded-lg border border-line px-3 py-1 font-semibold">Simpan</button>
+                        <SubmitButton className="rounded-lg border border-line px-3 py-1 font-semibold">Simpan</SubmitButton>
                       </form>
                     </details>
                   </td>

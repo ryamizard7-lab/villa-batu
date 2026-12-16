@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/submit-button";
 import { Card } from "@/components/dash-shell";
 import { requireAdmin } from "@/lib/auth";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -72,7 +73,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/lapora
                     <option value="new">Baru</option><option value="in_progress">Diproses</option><option value="done">Selesai</option>
                   </select>
                   <input name="admin_note" defaultValue={r.admin_note ?? ""} placeholder="Catatan admin" aria-label="Catatan admin" className={`${input} min-w-48 flex-1`} />
-                  <button className={btnGhost}>Simpan</button>
+                  <SubmitButton className={btnGhost}>Simpan</SubmitButton>
                 </form>
                 {r.villa_id && v?.status !== "rejected" && (
                   <form action={takeDownVilla.bind(null, r.villa_id)} className="flex gap-2">

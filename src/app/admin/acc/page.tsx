@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/submit-button";
 import { Fragment } from "react";
 import { KTP_FIELDS, type KtpData } from "@/lib/ktp";
 import { Card } from "@/components/dash-shell";
@@ -109,14 +110,14 @@ export default async function AccPage({ searchParams }: PageProps<"/admin/acc">)
                       {label}
                     </label>
                   ))}
-                  <button className={btnGhost}>Simpan checklist</button>
+                  <SubmitButton className={btnGhost}>Simpan checklist</SubmitButton>
                 </form>
               </div>
               <form action={saveVerification.bind(null, v.id)} className="mt-4 flex flex-wrap items-end gap-3 rounded-xl bg-surface p-4 text-sm">
                 <label className="font-semibold">Nama rekening (tampil ke tamu)<input name="bank_account_name" defaultValue={owner?.bank_account_name ?? ""} maxLength={80} className={`${input} mt-1 block bg-white font-normal`} /></label>
                 <label className="font-semibold">NIB (opsional)<input name="nib_number" defaultValue={v.nib_number ?? ""} maxLength={40} className={`${input} mt-1 block bg-white font-normal`} /></label>
                 <label className="flex items-center gap-2 py-2"><input type="checkbox" name="nib_ok" defaultChecked={!!v.nib_verified_at} className="h-5 w-5 accent-brand-600" /> NIB sudah dicek di OSS</label>
-                <button className={btnGhost}>Simpan data</button>
+                <SubmitButton className={btnGhost}>Simpan data</SubmitButton>
               </form>
               {dup.length > 0 && (
                 <div className="mt-4 rounded-xl bg-accent-50 p-4 text-sm text-accent-700">
@@ -136,7 +137,7 @@ export default async function AccPage({ searchParams }: PageProps<"/admin/acc">)
                       {(packages ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.trial_days} hari)</option>)}
                     </select>
                   </label>}
-                  <button className={btn} disabled={done < 6} >ACC & tayangkan</button>
+                  <SubmitButton className={btn} disabled={done < 6}>ACC & tayangkan</SubmitButton>
                   {done < 6 && <span className="py-2 text-sm text-muted">Centang dan simpan {6 - done} poin checklist lagi untuk bisa ACC.</span>}
                 </form>
                 <form action={rejectVilla.bind(null, v.id)} className="flex flex-1 flex-wrap items-end gap-2">

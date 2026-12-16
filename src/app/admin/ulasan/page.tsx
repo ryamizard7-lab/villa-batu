@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/submit-button";
 import { Card } from "@/components/dash-shell";
 import { requireAdmin } from "@/lib/auth";
 import { moderateReview } from "../actions";
@@ -30,8 +31,8 @@ export default async function AdminReviews({ searchParams }: PageProps<"/admin/u
             {r.body && <p className="mt-1 whitespace-pre-line text-sm">{r.body}</p>}
             {r.reason && <p className="mt-2 text-sm text-accent-700">Alasan ditahan: {r.reason}</p>}
             <div className="mt-4 flex gap-2">
-              {r.status !== "published" && <form action={moderateReview.bind(null, r.id, true)}><button className={btn}>Tayangkan</button></form>}
-              {r.status !== "hidden" && <form action={moderateReview.bind(null, r.id, false)}><button className={btnDanger}>Sembunyikan</button></form>}
+              {r.status !== "published" && <form action={moderateReview.bind(null, r.id, true)}><SubmitButton className={btn}>Tayangkan</SubmitButton></form>}
+              {r.status !== "hidden" && <form action={moderateReview.bind(null, r.id, false)}><SubmitButton className={btnDanger}>Sembunyikan</SubmitButton></form>}
             </div>
           </Card>
         ))}

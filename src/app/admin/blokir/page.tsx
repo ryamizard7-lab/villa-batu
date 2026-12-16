@@ -1,4 +1,5 @@
 import { Card } from "@/components/dash-shell";
+import { SubmitButton } from "@/components/submit-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { requireAdmin } from "@/lib/auth";
 import { addBlock, removeBlock } from "../actions";
@@ -21,7 +22,7 @@ export default async function Blocklist({ searchParams }: PageProps<"/admin/blok
           <select name="type" aria-label="Jenis" className={input}>{Object.entries(TYPE).filter(([k]) => k !== "bank_account").map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           <input name="value" required placeholder="NIK, nomor WA, atau email" aria-label="Nilai yang diblokir" className={input} />
           <input name="reason" placeholder="Alasan" aria-label="Alasan" className={`${input} min-w-48 flex-1`} />
-          <button className={btn}>Blokir</button>
+          <SubmitButton className={btn}>Blokir</SubmitButton>
         </form>
       </Card>
       <Card title={`Terblokir (${(data ?? []).length})`}>

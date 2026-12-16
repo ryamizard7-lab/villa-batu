@@ -1,4 +1,5 @@
 import { requireAdmin } from "@/lib/auth";
+import { SubmitButton } from "@/components/submit-button";
 import { rupiah } from "@/lib/format";
 import { siteConfig } from "@/config/site";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -57,7 +58,7 @@ export default async function Subs({ searchParams }: PageProps<"/admin/langganan
                         {[1, 3, 6, 12].map((m) => <option key={m} value={m}>{m} bln</option>)}
                       </select>
                       <input name="note" placeholder="Catatan transfer" aria-label="Catatan transfer" className="w-32 rounded-lg border border-line px-2 py-1 text-xs" />
-                      <button className="rounded-lg bg-brand-600 px-2 py-1 text-xs font-semibold text-white">Perpanjang</button>
+                      <SubmitButton className="rounded-lg bg-brand-600 px-2 py-1 text-xs font-semibold text-white">Perpanjang</SubmitButton>
                     </form>
                   </td>
                   <td className="p-3">
@@ -66,7 +67,7 @@ export default async function Subs({ searchParams }: PageProps<"/admin/langganan
                       <select name="package_id" aria-label="Paket" defaultValue={s.package_id} className="rounded-lg border border-line px-2 py-1 text-xs">
                         {(packages ?? []).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
                       </select>
-                      <button className="rounded-lg border border-line px-2 py-1 text-xs font-semibold">Ganti</button>
+                      <SubmitButton className="rounded-lg border border-line px-2 py-1 text-xs font-semibold">Ganti</SubmitButton>
                     </form>
                     <form action={updateSubscription.bind(null, s.id)}>
                       <input type="hidden" name="op" value="expire" />
